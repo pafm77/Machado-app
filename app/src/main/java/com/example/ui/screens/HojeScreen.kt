@@ -22,6 +22,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChildCare
 import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.EventAvailable
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.GroupAdd
 import androidx.compose.material.icons.rounded.NotificationsNone
@@ -51,6 +52,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.example.data.BabyAppointment
 import com.example.data.ContractItem
+import com.example.data.CoupleDate
 import com.example.data.Family
 import com.example.data.Goal
 import com.example.data.GoalStatus
@@ -74,6 +76,7 @@ fun HojeScreen(
     reminders: List<Reminder>,
     contracts: List<ContractItem>,
     babyAppointments: List<BabyAppointment>,
+    coupleDates: List<CoupleDate>,
     onToggleReminder: (Reminder) -> Unit,
     onDeleteReminder: (String) -> Unit,
     onAddReminder: (title: String, dueDate: String, owner: OwnerRole) -> Unit,
@@ -112,6 +115,9 @@ fun HojeScreen(
     }
     val upcomingRenewals = remember(contracts) {
         contracts.filter { it.renewalDate.isNotBlank() }.sortedBy { it.renewalDate }.take(3)
+    }
+    val upcomingCoupleDates = remember(coupleDates) {
+        coupleDates.sortedBy { it.date.ifBlank { "9999-12-31" } }.take(3)
     }
 
     LazyColumn(
@@ -457,13 +463,39 @@ fun HojeScreen(
             }
         }
 
-        // Agenda próxima (bebé + renovações)
-        if (upcomingBaby.isNotEmpty() || upcomingRenewals.isNotEmpty()) {
+        // Agenda próxima (bebé + renovações + agenda do casal)
+        if (upcomingBaby.isNotEmpty() || upcomingRenewals.isNotEmpty() || upcomingCoupleDates.isNotEmpty()) {
             item {
                 SectionHeader(
                     title = "No horizonte",
-                    subtitle = "Consultas, vacinas e renovações registadas",
+                    subtitle = "Consultas, agenda do casal e renovações registadas",
                 )
+            }
+            items(upcomingCoupleDates, key = { "up_d_${it.id}" }) { item ->
+                EditorialCard(containerColor = MaterialTheme.colorScheme.surfaceContainerLow, border = null) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Rounded.EventAvailable,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.secondary,
+                            modifier = Modifier.size(22.dp),
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(item.title, style = MaterialTheme.typography.titleSmall)
+                            val detail = listOfNotNull(
+                                item.dateKind.label,
+                                item.date.takeIf { it.isNotBlank() }?.let { PtFormat.formatIsoToPt(it) },
+                                item.who.takeIf { it.isNotBlank() },
+                            ).joinToString(" · ")
+                            Text(
+                                text = detail,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
             }
             items(upcomingBaby, key = { "up_b_${it.id}" }) { appt ->
                 EditorialCard(containerColor = MaterialTheme.colorScheme.surfaceContainerLow, border = null) {

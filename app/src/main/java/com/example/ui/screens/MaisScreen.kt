@@ -23,11 +23,13 @@ import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.EditNote
+import androidx.compose.material.icons.rounded.EventAvailable
 import androidx.compose.material.icons.rounded.Group
-import androidx.compose.material.icons.rounded.NotificationsPaused
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.RestaurantMenu
 import androidx.compose.material.icons.rounded.Settings
@@ -58,12 +60,19 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import com.example.data.CoupleDate
+import com.example.data.CoupleDateKind
 import com.example.data.Family
+import com.example.data.HomeTask
 import com.example.data.InviteCode
 import com.example.data.MealDay
 import com.example.data.MonthlyReview
+import com.example.data.NotificationSettings
+import com.example.data.OwnerRole
+import com.example.data.PinLockConfig
 import com.example.data.PtFormat
 import com.example.data.ShoppingItem
+import com.example.data.TaskFrequency
 import com.example.ui.components.EditorialCard
 import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.PillBadge
@@ -71,7 +80,7 @@ import com.example.ui.components.SectionHeader
 import com.example.ui.theme.ThemeMode
 
 enum class MaisSubpage {
-    MENU, MEALS, SHOPPING, REVIEW, SETTINGS
+    MENU, MEALS, SHOPPING, HOME_TASKS, COUPLE_DATES, REVIEW, SETTINGS
 }
 
 @Composable
@@ -81,8 +90,12 @@ fun MaisScreen(
     activeInvites: List<InviteCode>,
     meals: List<MealDay>,
     shopping: List<ShoppingItem>,
+    homeTasks: List<HomeTask>,
+    coupleDates: List<CoupleDate>,
     reviews: List<MonthlyReview>,
     themeMode: ThemeMode,
+    pinConfig: PinLockConfig,
+    notificationSettings: NotificationSettings,
     initialSubpage: MaisSubpage = MaisSubpage.MENU,
     onSubpageConsumed: () -> Unit = {},
     onSaveMealDay: (dayKey: String, dayIndex: Int, lunch: String, dinner: String, exists: Boolean) -> Unit,
@@ -90,11 +103,22 @@ fun MaisScreen(
     onToggleShoppingItem: (ShoppingItem) -> Unit,
     onDeleteShoppingItem: (String) -> Unit,
     onClearCheckedShopping: () -> Unit,
+    onSaveHomeTask: (existingId: String?, title: String, frequency: TaskFrequency, owner: OwnerRole, room: String, done: Boolean) -> Unit,
+    onToggleHomeTask: (HomeTask) -> Unit,
+    onResetDoneHomeTasks: () -> Unit,
+    onDeleteHomeTask: (String) -> Unit,
+    onSaveCoupleDate: (existingId: String?, title: String, kind: CoupleDateKind, date: String, who: String, notes: String) -> Unit,
+    onDeleteCoupleDate: (String) -> Unit,
     onSaveMonthlyReview: (yearMonth: String, wentWell: String, toAdjust: String, exists: Boolean) -> Unit,
     onGenerateInvite: () -> Unit,
     onRevokeInvite: (String) -> Unit,
     onUpdateFamilyDetails: (name: String, babyName: String) -> Unit,
     onSetThemeMode: (ThemeMode) -> Unit,
+    onConfigurePin: () -> Unit,
+    onDisablePin: () -> Unit,
+    onLockNow: () -> Unit,
+    onUpdateNotificationSettings: ((NotificationSettings) -> NotificationSettings) -> Unit,
+    onTestNotification: () -> Unit,
     onExportCsv: () -> Unit,
     onExportIcs: () -> Unit,
     onShowMessage: (String) -> Unit,
@@ -113,6 +137,8 @@ fun MaisScreen(
         MaisSubpage.MENU -> MaisMenuView(
             family = family,
             shoppingCount = shopping.count { !it.checked },
+            pendingHomeTasksCount = homeTasks.count { !it.done },
+            coupleDatesCount = coupleDates.size,
             onOpen = { subpage = it },
             onExportCsv = onExportCsv,
             onExportIcs = onExportIcs,
@@ -130,6 +156,20 @@ fun MaisScreen(
             onDelete = onDeleteShoppingItem,
             onClearChecked = onClearCheckedShopping,
         )
+        MaisSubpage.HOME_TASKS -> HomeTasksView(
+            tasks = homeTasks,
+            onBack = { subpage = MaisSubpage.MENU },
+            onSaveTask = onSaveHomeTask,
+            onToggleTask = onToggleHomeTask,
+            onResetDoneTasks = onResetDoneHomeTasks,
+            onDeleteTask = onDeleteHomeTask,
+        )
+        MaisSubpage.COUPLE_DATES -> CoupleDatesView(
+            dates = coupleDates,
+            onBack = { subpage = MaisSubpage.MENU },
+            onSaveDate = onSaveCoupleDate,
+            onDeleteDate = onDeleteCoupleDate,
+        )
         MaisSubpage.REVIEW -> MonthlyReviewView(
             reviews = reviews,
             onBack = { subpage = MaisSubpage.MENU },
@@ -140,11 +180,18 @@ fun MaisScreen(
             currentUserId = currentUserId,
             activeInvites = activeInvites,
             themeMode = themeMode,
+            pinConfig = pinConfig,
+            notificationSettings = notificationSettings,
             onBack = { subpage = MaisSubpage.MENU },
             onGenerateInvite = onGenerateInvite,
             onRevokeInvite = onRevokeInvite,
             onUpdateFamilyDetails = onUpdateFamilyDetails,
             onSetThemeMode = onSetThemeMode,
+            onConfigurePin = onConfigurePin,
+            onDisablePin = onDisablePin,
+            onLockNow = onLockNow,
+            onUpdateNotificationSettings = onUpdateNotificationSettings,
+            onTestNotification = onTestNotification,
             onShowMessage = onShowMessage,
             onSignOut = onSignOut,
         )
@@ -152,7 +199,7 @@ fun MaisScreen(
 }
 
 @Composable
-private fun SubpageHeader(title: String, subtitle: String? = null, onBack: () -> Unit) {
+internal fun SubpageHeader(title: String, subtitle: String? = null, onBack: () -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -177,6 +224,8 @@ private fun SubpageHeader(title: String, subtitle: String? = null, onBack: () ->
 private fun MaisMenuView(
     family: Family,
     shoppingCount: Int,
+    pendingHomeTasksCount: Int,
+    coupleDatesCount: Int,
     onOpen: (MaisSubpage) -> Unit,
     onExportCsv: () -> Unit,
     onExportIcs: () -> Unit,
@@ -190,7 +239,7 @@ private fun MaisMenuView(
             Column(modifier = Modifier.padding(bottom = 6.dp)) {
                 Text("Mais", style = MaterialTheme.typography.displayMedium)
                 Text(
-                    "Rotina semanal, revisão e definições de ${family.name}",
+                    "Rotina semanal, agenda e definições de ${family.name}",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -215,6 +264,22 @@ private fun MaisMenuView(
         }
         item {
             MenuRowCard(
+                icon = Icons.Rounded.CleaningServices,
+                title = "Tarefas da casa",
+                subtitle = if (pendingHomeTasksCount == 0) "Rotinas semanais e manutenção" else "$pendingHomeTasksCount pendentes",
+                onClick = { onOpen(MaisSubpage.HOME_TASKS) },
+            )
+        }
+        item {
+            MenuRowCard(
+                icon = Icons.Rounded.EventAvailable,
+                title = "Agenda e rede de apoio",
+                subtitle = if (coupleDatesCount == 0) "Folgas, férias, apoio com a bebé e tempo a dois" else "$coupleDatesCount datas marcadas",
+                onClick = { onOpen(MaisSubpage.COUPLE_DATES) },
+            )
+        }
+        item {
+            MenuRowCard(
                 icon = Icons.Rounded.EditNote,
                 title = "Revisão mensal (5 min)",
                 subtitle = "O que correu bem e o que ajustar",
@@ -228,7 +293,7 @@ private fun MaisMenuView(
             MenuRowCard(
                 icon = Icons.Rounded.Download,
                 title = "Exportar CSV",
-                subtitle = "Objetivos, despesas, contratos, bebé e revisões",
+                subtitle = "Objetivos, despesas, tarefas, agenda, bebé e revisões",
                 onClick = onExportCsv,
             )
         }
@@ -236,7 +301,7 @@ private fun MaisMenuView(
             MenuRowCard(
                 icon = Icons.Rounded.CalendarMonth,
                 title = "Adicionar datas ao calendário (.ics)",
-                subtitle = "Prazos, renovações e consultas com data",
+                subtitle = "Prazos, renovações, agenda do casal e consultas",
                 onClick = onExportIcs,
             )
         }
@@ -246,8 +311,8 @@ private fun MaisMenuView(
         item {
             MenuRowCard(
                 icon = Icons.Rounded.Settings,
-                title = "Família, tema e conta",
-                subtitle = "${family.memberUids.size}/2 membros · convite e modo escuro",
+                title = "Família, tema e notificações",
+                subtitle = "${family.memberUids.size}/2 membros · convite, PIN e alertas",
                 onClick = { onOpen(MaisSubpage.SETTINGS) },
             )
         }
@@ -560,11 +625,18 @@ private fun SettingsView(
     currentUserId: String,
     activeInvites: List<InviteCode>,
     themeMode: ThemeMode,
+    pinConfig: PinLockConfig,
+    notificationSettings: NotificationSettings,
     onBack: () -> Unit,
     onGenerateInvite: () -> Unit,
     onRevokeInvite: (String) -> Unit,
     onUpdateFamilyDetails: (String, String) -> Unit,
     onSetThemeMode: (ThemeMode) -> Unit,
+    onConfigurePin: () -> Unit,
+    onDisablePin: () -> Unit,
+    onLockNow: () -> Unit,
+    onUpdateNotificationSettings: ((NotificationSettings) -> NotificationSettings) -> Unit,
+    onTestNotification: () -> Unit,
     onShowMessage: (String) -> Unit,
     onSignOut: () -> Unit,
 ) {
@@ -675,30 +747,77 @@ private fun SettingsView(
             }
         }
 
-        // Notifications — Phase 2 transparency notice
+        // Phone + 4-digit PIN security
         item {
-            EditorialCard(containerColor = MaterialTheme.colorScheme.surfaceContainerLow, border = null) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.NotificationsPaused,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                    )
-                    Column(modifier = Modifier.weight(1f)) {
-                        PillBadge(text = "Fase 2")
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text("Notificações agendadas", style = MaterialTheme.typography.titleSmall)
-                        Text(
-                            text = "Por agora (Fase 1), usa o botão «Adicionar datas ao calendário (.ics)» em Mais para receberes alertas nativos no teu calendário.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            EditorialCard {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Lock,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
                         )
+                        Text("Acesso com telemóvel e PIN", style = MaterialTheme.typography.titleMedium)
+                    }
+                    Text(
+                        text = if (pinConfig.enabled && pinConfig.normalizedPhone.isNotBlank()) {
+                            "Ativo · ${pinConfig.maskedPhone} · PIN de 4 dígitos"
+                        } else {
+                            "Desativado · define o teu telemóvel e PIN de 4 dígitos para acesso rápido."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Button(
+                        onClick = onConfigurePin,
+                        shape = RoundedCornerShape(24.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("settings_configure_pin_button"),
+                    ) {
+                        Text(if (pinConfig.enabled) "Alterar telemóvel ou PIN" else "Configurar telemóvel e PIN")
+                    }
+                    if (pinConfig.enabled) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            OutlinedButton(
+                                onClick = onLockNow,
+                                shape = RoundedCornerShape(24.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                                    .testTag("settings_lock_now_button"),
+                            ) {
+                                Text("Bloquear agora")
+                            }
+                            TextButton(
+                                onClick = onDisablePin,
+                                modifier = Modifier
+                                    .height(48.dp)
+                                    .testTag("settings_disable_pin_button"),
+                            ) {
+                                Text("Desativar")
+                            }
+                        }
                     }
                 }
             }
+        }
+
+        // Scheduled Notifications (Europe/Lisbon)
+        item {
+            NotificationSettingsCard(
+                settings = notificationSettings,
+                onUpdateSettings = onUpdateNotificationSettings,
+                onTestNotification = onTestNotification,
+                onShowMessage = onShowMessage,
+            )
         }
 
         item {

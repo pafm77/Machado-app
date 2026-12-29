@@ -30,97 +30,413 @@ enum class GoalStatus(val label: String) {
     }
 }
 
+data class GoalPrompt(
+    val prompt: String,
+    val goalTitle: String,
+    val firstStep: String,
+)
+
 enum class GoalArea(
+    val number: String,
     val label: String,
     val shortLabel: String,
-    val suggestions: List<Pair<String, String>>,
+    val suggestions: List<GoalPrompt>,
 ) {
     SAUDE(
+        "01",
         "Saúde física e mental",
         "Saúde",
         listOf(
-            "Marcar exames pendentes" to "Confirmar contacto do centro de saúde ou clínica",
-            "Caminhada semanal em família" to "Escolher um percurso de 30 minutos com o carrinho",
+            GoalPrompt(
+                "Quantas vezes por semana quero fazer exercício?",
+                "Definir rotina semanal de exercício",
+                "Escolher quantos dias por semana e bloquear o horário",
+            ),
+            GoalPrompt(
+                "Que hábitos alimentares quero melhorar?",
+                "Melhorar hábitos alimentares",
+                "Escolher 1 a 2 hábitos simples para mudar já esta semana",
+            ),
+            GoalPrompt(
+                "Tenho algum mau hábito de sono que queira eliminar, como levar o telemóvel para a cama?",
+                "Melhorar a higiene do sono",
+                "Definir hora para pousar o telemóvel fora da cama",
+            ),
+            GoalPrompt(
+                "Que consultas e exames tenho pendentes?",
+                "Marcar consultas e exames pendentes",
+                "Confirmar contacto do centro de saúde ou clínica",
+            ),
+            GoalPrompt(
+                "Preciso de acompanhamento psicológico?",
+                "Avaliar acompanhamento psicológico",
+                "Pesquisar profissionais ou marcar primeira sessão",
+            ),
+            GoalPrompt(
+                "Que limite quero definir para o tempo de ecrã em redes sociais, aplicações de IA e afins?",
+                "Reduzir tempo de ecrã diário",
+                "Definir um limite diário nas definições do telemóvel",
+            ),
+            GoalPrompt(
+                "Que outros hábitos quero deixar para trás?",
+                "Deixar um hábito que já não me serve",
+                "Escolher um hábito para substituir por uma alternativa leve",
+            ),
         ),
     ),
     AUTOCUIDADO(
+        "02",
         "Autocuidado",
         "Autocuidado",
         listOf(
-            "Reservar 30 min livres por semana" to "Combinar horário fixo de descanso entre os dois",
-            "Rever rotina de sono" to "Definir hora de pousar o telemóvel",
+            GoalPrompt(
+                "Que cremes quero usar de manhã e à noite?",
+                "Criar rotina simples de pele",
+                "Separar os produtos essenciais de manhã e de noite",
+            ),
+            GoalPrompt(
+                "Quero desmaquilhar-me todas as noites?",
+                "Desmaquilhar-me todas as noites",
+                "Deixar o produto num local prático junto ao lavatório",
+            ),
+            GoalPrompt(
+                "Com que frequência quero fazer máscaras de rosto e de cabelo?",
+                "Rotina regular de máscaras",
+                "Escolher um dia fixo por semana ou quinzena",
+            ),
+            GoalPrompt(
+                "Estou a pensar fazer algum tratamento estético mais invasivo?",
+                "Avaliar tratamento estético",
+                "Pesquisar opções seguras, preços e agenda disponível",
+            ),
+            GoalPrompt(
+                "Que peças do guarda-roupa quero renovar?",
+                "Renovar peças-chave do guarda-roupa",
+                "Fazer uma lista curta do que realmente faz falta",
+            ),
         ),
     ),
     DESENVOLVIMENTO(
+        "03",
         "Desenvolvimento pessoal",
         "Crescimento",
         listOf(
-            "Ler um livro por trimestre" to "Escolher o primeiro título na lista",
-            "Fazer um curso ou workshop" to "Pesquisar opções online flexíveis",
+            GoalPrompt(
+                "Que livros quero ler? Quantos?",
+                "Ler mais livros em 2027",
+                "Escolher o primeiro título e definir uma meta realista",
+            ),
+            GoalPrompt(
+                "Que filmes e séries quero ver?",
+                "Criar lista de filmes e séries",
+                "Apontar 5 títulos que quero mesmo ver este ano",
+            ),
+            GoalPrompt(
+                "Quero melhorar o meu inglês?",
+                "Melhorar o nível de inglês",
+                "Definir 15 minutos por dia ou escolher um recurso",
+            ),
+            GoalPrompt(
+                "Vale a pena fazer um curso de IA?",
+                "Fazer um curso de ferramentas digitais ou IA",
+                "Comparar 2 cursos curtos e adequados ao meu ritmo",
+            ),
+            GoalPrompt(
+                "Que outras competências quero adquirir?",
+                "Desenvolver uma nova competência",
+                "Escolher uma competência prioritária para o primeiro trimestre",
+            ),
         ),
     ),
     FAMILIA(
+        "04",
         "Família",
         "Família",
         listOf(
-            "Criar álbum do primeiro ano da bebé" to "Selecionar as primeiras 10 fotografias",
-            "Almoço mensal com família alargada" to "Propor a primeira data no grupo",
+            GoalPrompt(
+                "Que locais quero visitar em família?",
+                "Visitar novos locais em família",
+                "Listar 3 passeios cómodos para fazer com a bebé",
+            ),
+            GoalPrompt(
+                "Que planos temos para os fins de semana?",
+                "Planear fins de semana em família",
+                "Escolher uma ideia simples para o próximo sábado",
+            ),
+            GoalPrompt(
+                "Que rotinas familiares quero criar?",
+                "Criar uma nova rotina familiar",
+                "Combinar um pequeno ritual semanal entre os dois",
+            ),
+            GoalPrompt(
+                "Grelhados ao domingo? Noites de jogos?",
+                "Tradições de domingo ou noites de jogos",
+                "Marcar a primeira data no calendário do mês",
+            ),
+            GoalPrompt(
+                "Quando posso estar a sós com cada filho?",
+                "Tempo exclusivo com a nossa filha",
+                "Reservar um momento calmo e sem ecrãs esta semana",
+            ),
         ),
     ),
     VIDA_A_DOIS(
+        "05",
         "Vida a dois",
         "A dois",
         listOf(
-            "Jantar a dois por mês" to "Combinar apoio para a bebé numa sexta-feira",
-            "Conversa mensal sem ecrãs" to "Marcar um café ou chá ao domingo à noite",
+            GoalPrompt(
+                "Jantar fora uma vez por mês?",
+                "Jantar a dois uma vez por mês",
+                "Combinar apoio para a bebé numa sexta-feira",
+            ),
+            GoalPrompt(
+                "Ir ao cinema de dois em dois meses?",
+                "Ir ao cinema de dois em dois meses",
+                "Escolher o próximo mês e ver sessões ao fim da tarde",
+            ),
+            GoalPrompt(
+                "Quando podemos fazer uma escapadinha a dois?",
+                "Planear uma escapadinha a dois",
+                "Ver datas possíveis e combinar com quem possa apoiar",
+            ),
+            GoalPrompt(
+                "Que atividades queremos experimentar juntos?",
+                "Experimentar novas atividades juntos",
+                "Escrever 3 ideias que ambos tenham curiosidade em provar",
+            ),
+            GoalPrompt(
+                "Que projetos temos em comum para 2027?",
+                "Definir projetos em comum para 2027",
+                "Conversar 20 minutos num café ou chá sem ecrãs",
+            ),
         ),
     ),
     AMIZADES(
+        "06",
         "Amizades e vida social",
         "Amizades",
         listOf(
-            "Convidar amigos para café em casa" to "Enviar mensagem a um casal amigo",
-            "Manter contacto com amigos próximos" to "Ligar a alguém esta semana",
+            GoalPrompt(
+                "Quero ver os meus pais mais vezes?",
+                "Visitar os meus pais com mais frequência",
+                "Combinar a próxima visita ou almoço de família",
+            ),
+            GoalPrompt(
+                "E o resto da família?",
+                "Estar mais presente com a família alargada",
+                "Enviar mensagem para combinar um encontro simples",
+            ),
+            GoalPrompt(
+                "Combinar um jantar mensal com amigos?",
+                "Jantar mensal com amigos",
+                "Propor uma primeira data ao grupo de amigos",
+            ),
+            GoalPrompt(
+                "Receber mais vezes os amigos em casa?",
+                "Receber amigos em casa mais vezes",
+                "Escolher um café ou lanche descomplicado para este mês",
+            ),
+            GoalPrompt(
+                "Com quem gostava de retomar o contacto?",
+                "Retomar contacto com um amigo",
+                "Enviar uma mensagem genuína ou ligar esta semana",
+            ),
         ),
     ),
     LAZER(
+        "07",
         "Lazer e experiências",
         "Lazer",
         listOf(
-            "Escapadinha de fim de semana" to "Listar 2 destinos cómodos com bebé",
-            "Piquenique ou passeio mensal" to "Escolher um parque para o próximo sábado",
+            GoalPrompt(
+                "Que viagens e escapadinhas quero fazer?",
+                "Planear viagens e escapadinhas",
+                "Listar 2 destinos possíveis e estimar orçamento",
+            ),
+            GoalPrompt(
+                "Que restaurantes quero experimentar?",
+                "Experimentar novos restaurantes",
+                "Guardar uma lista com 3 restaurantes que quero visitar",
+            ),
+            GoalPrompt(
+                "Que concertos ou espetáculos quero ver?",
+                "Ir a concertos ou espetáculos",
+                "Ver a agenda cultural da nossa zona para os próximos meses",
+            ),
+            GoalPrompt(
+                "Que passatempo gostava de retomar?",
+                "Retomar um passatempo",
+                "Preparar os materiais e reservar 1 hora esta semana",
+            ),
+            GoalPrompt(
+                "O que quero fazer pela primeira vez?",
+                "Fazer algo pela primeira vez",
+                "Anotar uma experiência nova que me entusiasme",
+            ),
         ),
     ),
     PROFISSIONAL(
+        "08",
         "Vida profissional",
         "Profissional",
         listOf(
-            "Atualizar currículo ou portfólio" to "Rever conquistas dos últimos 12 meses",
-            "Planear regresso ou ritmo pós-licença" to "Conversar sobre horários e flexibilidade",
+            GoalPrompt(
+                "Quero mudar de emprego?",
+                "Avaliar mudança de emprego",
+                "Atualizar currículo e definir o que procuro num novo papel",
+            ),
+            GoalPrompt(
+                "Está na altura de negociar um aumento?",
+                "Preparar negociação salarial",
+                "Listar resultados e conquistas dos últimos 12 meses",
+            ),
+            GoalPrompt(
+                "Que condições de trabalho quero renegociar?",
+                "Renegociar condições de trabalho",
+                "Priorizar 1 a 2 condições essenciais para o equilíbrio familiar",
+            ),
+            GoalPrompt(
+                "Quero reduzir o horário ou pedir teletrabalho?",
+                "Propor ajuste de horário ou teletrabalho",
+                "Preparar proposta realista para conversar com a chefia",
+            ),
+            GoalPrompt(
+                "Que formação profissional quero fazer?",
+                "Concluir uma formação profissional",
+                "Escolher um curso alinhado com o meu próximo passo",
+            ),
         ),
     ),
     PROJETOS(
+        "09",
         "Projetos pessoais",
         "Projetos",
         listOf(
-            "Dedicar 1 hora semanal a um hobby" to "Preparar o espaço ou materiais",
-            "Concluir um pequeno projeto criativo" to "Escrever o resultado final desejado",
+            GoalPrompt(
+                "Que projeto tenho vindo a adiar?",
+                "Retomar projeto adiado",
+                "Dividir o projeto em 3 passos pequenos e claros",
+            ),
+            GoalPrompt(
+                "Quero criar um negócio próprio?",
+                "Explorar ideia de negócio próprio",
+                "Escrever o conceito numa página e validar o essencial",
+            ),
+            GoalPrompt(
+                "Como posso gerar um rendimento extra?",
+                "Criar fonte de rendimento extra",
+                "Listar competências ou serviços que posso oferecer",
+            ),
+            GoalPrompt(
+                "Quantas horas por semana posso dedicar a este projeto?",
+                "Bloquear tempo semanal para projetos",
+                "Escolher um horário fixo realista na semana",
+            ),
+            GoalPrompt(
+                "Que resultados quero alcançar até dezembro?",
+                "Definir resultados até dezembro",
+                "Escrever como será o projeto concluído no fim do ano",
+            ),
         ),
     ),
     FINANCAS(
+        "10",
         "Finanças",
         "Finanças",
         listOf(
-            "Rever subscrições e seguros anuais" to "Listar todos os débitos diretos ativos",
-            "Automatizar poupança mensal" to "Definir transferência fixa no dia do salário",
+            GoalPrompt(
+                "Poupar _____ € por mês.",
+                "Automatizar poupança mensal",
+                "Definir transferência fixa no dia do salário",
+            ),
+            GoalPrompt(
+                "Terminar o ano com _____ € de poupança.",
+                "Atingir meta de poupança anual",
+                "Registar o valor-alvo no separador Finanças",
+            ),
+            GoalPrompt(
+                "Reforçar o fundo de emergência até atingir _____ €.",
+                "Reforçar fundo de emergência",
+                "Calcular quantos meses de despesas queremos cobrir",
+            ),
+            GoalPrompt(
+                "Investir _____ € por mês.",
+                "Investir mensalmente",
+                "Definir o valor mensal confortável e data de reforço",
+            ),
+            GoalPrompt(
+                "Atingir um portefólio de _____ €.",
+                "Atingir meta de portefólio",
+                "Rever estratégia e acompanhar o progresso trimestral",
+            ),
+            GoalPrompt(
+                "Amortizar _____ € de dívida.",
+                "Amortizar dívida em 2027",
+                "Identificar o crédito prioritário e o valor extra",
+            ),
+            GoalPrompt(
+                "Rever os créditos e negociar as condições.",
+                "Rever créditos e negociar condições",
+                "Pedir propostas ou simular alternativas de spread/seguro",
+            ),
+            GoalPrompt(
+                "Rever seguros, contratos e subscrições.",
+                "Rever seguros, contratos e subscrições",
+                "Listar todos os débitos diretos no separador Finanças",
+            ),
+            GoalPrompt(
+                "Planear as grandes despesas do ano.",
+                "Planear grandes despesas do ano",
+                "Distribuir os maiores gastos pelos meses em Finanças",
+            ),
         ),
     ),
     CASA(
+        "11",
         "Casa e organização",
         "Casa",
         listOf(
-            "Destralhar uma divisão por mês" to "Começar por uma gaveta ou armário",
-            "Organizar documentação da casa e bebé" to "Criar uma pasta única física e digital",
+            GoalPrompt(
+                "Que divisões quero destralhar?",
+                "Destralhar uma divisão por mês",
+                "Começar por uma gaveta, armário ou canto específico",
+            ),
+            GoalPrompt(
+                "Que móveis, armários ou gavetas preciso de reorganizar?",
+                "Reorganizar armários e gavetas",
+                "Retirar tudo, doar o que sobra e agrupar por uso",
+            ),
+            GoalPrompt(
+                "Que melhorias quero fazer em casa? Pintar uma divisão? Melhorar a iluminação?",
+                "Fazer melhorias em casa",
+                "Escolher a divisão prioritária e estimar o custo",
+            ),
+            GoalPrompt(
+                "Que móveis ou eletrodomésticos preciso de substituir?",
+                "Substituir móvel ou eletrodoméstico",
+                "Listar prioridades e comparar preços antes de comprar",
+            ),
+            GoalPrompt(
+                "Que rotina de limpeza quero criar?",
+                "Criar rotina leve de limpeza",
+                "Distribuir tarefas simples pelos dias da semana",
+            ),
+            GoalPrompt(
+                "Em que dia vou planear as refeições da semana?",
+                "Planear refeições num dia fixo",
+                "Escolher o dia da semana para preencher o plano em Mais",
+            ),
+            GoalPrompt(
+                "Como posso organizar melhor as compras de supermercado?",
+                "Otimizar compras de supermercado",
+                "Usar a lista partilhada antes de ir às compras",
+            ),
+            GoalPrompt(
+                "Que refeições posso preparar e congelar?",
+                "Preparar e congelar refeições",
+                "Escolher 2 receitas práticas para fazer em dose dupla",
+            ),
         ),
     );
 
@@ -397,6 +713,101 @@ data class SuggestionTemplate(
     @ServerTimestamp val updatedAt: Timestamp? = null,
 ) {
     val goalArea: GoalArea get() = GoalArea.fromRaw(area)
+}
+
+enum class TaskFrequency(val label: String) {
+    SEMANAL("Semanal"),
+    QUINZENAL("Quinzenal"),
+    MENSAL("Mensal"),
+    PONTUAL("Pontual");
+
+    companion object {
+        fun fromRaw(raw: String?): TaskFrequency =
+            entries.firstOrNull { it.name == raw } ?: SEMANAL
+    }
+}
+
+@Keep
+@IgnoreExtraProperties
+data class HomeTask(
+    @DocumentId val id: String = "",
+    val title: String = "",
+    val frequency: String = TaskFrequency.SEMANAL.name,
+    val owner: String = OwnerRole.AMBOS.name,
+    val room: String = "",
+    val done: Boolean = false,
+    val createdByUid: String = "",
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null,
+) {
+    val taskFrequency: TaskFrequency get() = TaskFrequency.fromRaw(frequency)
+    val ownerRole: OwnerRole get() = OwnerRole.fromRaw(owner)
+}
+
+enum class CoupleDateKind(val label: String) {
+    FOLGA("Folga"),
+    FERIAS("Férias"),
+    APOIO_BEBE("Apoio bebé"),
+    A_DOIS("A dois");
+
+    companion object {
+        fun fromRaw(raw: String?): CoupleDateKind =
+            entries.firstOrNull { it.name == raw } ?: A_DOIS
+    }
+}
+
+@Keep
+@IgnoreExtraProperties
+data class CoupleDate(
+    @DocumentId val id: String = "",
+    val title: String = "",
+    val kind: String = CoupleDateKind.A_DOIS.name,
+    val date: String = "",
+    val who: String = "",
+    val notes: String = "",
+    val createdByUid: String = "",
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null,
+) {
+    val dateKind: CoupleDateKind get() = CoupleDateKind.fromRaw(kind)
+}
+
+@Keep
+@IgnoreExtraProperties
+data class BabyProfile(
+    @DocumentId val id: String = "",
+    val clothingSize: String = "",
+    val diaperSize: String = "",
+    val introducedFoods: String = "",
+    val allergiesNotes: String = "",
+    val createdByUid: String = "",
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null,
+)
+
+enum class BabyBagCategory(val label: String) {
+    PASSEIO("Passeio"),
+    CRECHE("Creche"),
+    FARMACIA("Farmácia");
+
+    companion object {
+        fun fromRaw(raw: String?): BabyBagCategory =
+            entries.firstOrNull { it.name == raw } ?: PASSEIO
+    }
+}
+
+@Keep
+@IgnoreExtraProperties
+data class BabyChecklistItem(
+    @DocumentId val id: String = "",
+    val title: String = "",
+    val category: String = BabyBagCategory.PASSEIO.name,
+    val packed: Boolean = false,
+    val createdByUid: String = "",
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null,
+) {
+    val bagCategory: BabyBagCategory get() = BabyBagCategory.fromRaw(category)
 }
 
 object PtFormat {

@@ -20,6 +20,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Backpack
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChildCare
 import androidx.compose.material.icons.rounded.MedicalServices
@@ -50,8 +51,11 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.data.AppointmentKind
 import com.example.data.BabyAppointment
+import com.example.data.BabyBagCategory
+import com.example.data.BabyChecklistItem
 import com.example.data.BabyExpense
 import com.example.data.BabyMemory
+import com.example.data.BabyProfile
 import com.example.data.Family
 import com.example.data.PtFormat
 import com.example.ui.components.EditorialCard
@@ -67,6 +71,8 @@ fun BebeScreen(
     appointments: List<BabyAppointment>,
     memories: List<BabyMemory>,
     expenses: List<BabyExpense>,
+    profile: BabyProfile?,
+    checklist: List<BabyChecklistItem>,
     onSaveAppointment: (existingId: String?, title: String, kind: AppointmentKind, date: String, notes: String, completed: Boolean) -> Unit,
     onToggleAppointment: (BabyAppointment) -> Unit,
     onDeleteAppointment: (String) -> Unit,
@@ -75,12 +81,19 @@ fun BebeScreen(
     onAddExpense: (title: String, month: Int, amount: Double) -> Unit,
     onToggleExpense: (BabyExpense) -> Unit,
     onDeleteExpense: (String) -> Unit,
+    onSaveProfile: (exists: Boolean, clothingSize: String, diaperSize: String, introducedFoods: String, allergiesNotes: String) -> Unit,
+    onAddChecklistItem: (title: String, category: BabyBagCategory) -> Unit,
+    onToggleChecklistItem: (BabyChecklistItem) -> Unit,
+    onResetChecklist: () -> Unit,
+    onDeleteChecklistItem: (String) -> Unit,
 ) {
     var tab by remember { mutableIntStateOf(0) }
     var showApptSheet by remember { mutableStateOf(false) }
     var editingAppt by remember { mutableStateOf<BabyAppointment?>(null) }
     var showMemorySheet by remember { mutableStateOf(false) }
     var showExpenseSheet by remember { mutableStateOf(false) }
+    var showProfileSheet by remember { mutableStateOf(false) }
+    var selectedBagCategory by remember { mutableStateOf<BabyBagCategory?>(null) }
 
     val totalBabyExpenses = remember(expenses) { expenses.sumOf { it.amount } }
     val heading = family.babyName.takeIf { it.isNotBlank() } ?: "Bebé"
@@ -107,7 +120,7 @@ fun BebeScreen(
 
         item {
             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                val tabs = listOf("Saúde", "Memórias", "Despesas")
+                val tabs = listOf("Saúde", "Memórias", "Despesas", "Mala")
                 tabs.forEachIndexed { index, label ->
                     SegmentedButton(
                         selected = tab == index,
@@ -300,6 +313,74 @@ fun BebeScreen(
                     }
                 }
             }
+
+            3 -> {
+                item {
+                    BabyProfileCard(
+                        profile = profile,
+                        onEdit = { showProfileSheet = true },
+                    )
+                }
+
+                item {
+                    val packedCount = checklist.count { it.packed }
+                    SectionHeader(
+                        title = "Mala de passeio e creche",
+                        subtitle = if (checklist.isEmpty()) "Checklist reutilizável antes de sair"
+                        else "$packedCount de ${checklist.size} prontos na mala",
+                        actionLabel = if (packedCount > 0) "Repor mala" else null,
+                        onAction = if (packedCount > 0) onResetChecklist else null,
+                    )
+                }
+
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        FilterChip(
+                            selected = selectedBagCategory == null,
+                            onClick = { selectedBagCategory = null },
+                            label = { Text("Todas") },
+                        )
+                        BabyBagCategory.entries.forEach { cat ->
+                            FilterChip(
+                                selected = selectedBagCategory == cat,
+                                onClick = { selectedBagCategory = cat },
+                                label = { Text(cat.label) },
+                            )
+                        }
+                    }
+                }
+
+                item {
+                    BabyChecklistQuickAddCard(onAdd = onAddChecklistItem)
+                }
+
+                val filteredChecklist = checklist.filter {
+                    selectedBagCategory == null || it.bagCategory == selectedBagCategory
+                }.sortedWith(compareBy<BabyChecklistItem> { it.packed }.thenBy { it.title })
+
+                if (filteredChecklist.isEmpty()) {
+                    item {
+                        EmptyStateCard(
+                            icon = Icons.Rounded.Backpack,
+                            title = "Mala ainda sem itens",
+                            description = "Adiciona fraldas, muda de roupa, toalhitas ou o que levas para passeios e creche.",
+                        )
+                    }
+                } else {
+                    items(filteredChecklist, key = { it.id }) { item ->
+                        BabyChecklistRow(
+                            item = item,
+                            onToggle = { onToggleChecklistItem(item) },
+                            onDelete = { onDeleteChecklistItem(item.id) },
+                        )
+                    }
+                }
+            }
         }
     }
 
@@ -336,6 +417,17 @@ fun BebeScreen(
             onSave = { title, month, amount ->
                 onAddExpense(title, month, amount)
                 showExpenseSheet = false
+            },
+        )
+    }
+
+    if (showProfileSheet) {
+        BabyProfileSheet(
+            initial = profile,
+            onDismiss = { showProfileSheet = false },
+            onSave = { clothing, diaper, foods, allergies ->
+                onSaveProfile(profile != null, clothing, diaper, foods, allergies)
+                showProfileSheet = false
             },
         )
     }

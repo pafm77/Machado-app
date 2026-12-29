@@ -59,10 +59,18 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.data.Family
 import com.example.data.FamilyRepository
+import com.example.data.NotificationPreferences
+import com.example.data.NotificationSettings
+import com.example.data.PinLockConfig
+import com.example.data.PinLockPreferences
+import com.example.data.PinVerifyResult
 import com.example.data.PlannerRepository
 import com.example.data.ThemePreferences
+import com.example.notifications.ReminderNotificationScheduler
 import com.example.ui.auth.AuthScreen
 import com.example.ui.auth.FamilySetupScreen
+import com.example.ui.auth.PinSetupScreen
+import com.example.ui.auth.PinUnlockScreen
 import com.example.ui.auth.signOutUser
 import com.example.ui.screens.BabyAppointmentSheet
 import com.example.ui.screens.BebeScreen
@@ -107,12 +115,19 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val themePrefs = ThemePreferences(applicationContext)
+        val pinPrefs = PinLockPreferences(applicationContext)
+        val notificationPrefs = NotificationPreferences(applicationContext)
+        ReminderNotificationScheduler.ensureChannel(applicationContext)
         setContent {
             val themeMode by themePrefs.themeMode.collectAsStateWithLifecycle(initialValue = ThemeMode.SYSTEM)
+            val notificationSettings by notificationPrefs.settings.collectAsStateWithLifecycle(initialValue = NotificationSettings())
             val scope = rememberCoroutineScope()
             Nosso2027Theme(themeMode = themeMode) {
-                LumeAppRoot(
+                MachadosAppRoot(
                     themeMode = themeMode,
+                    pinPrefs = pinPrefs,
+                    notificationPrefs = notificationPrefs,
+                    notificationSettings = notificationSettings,
                     onSetThemeMode = { mode -> scope.launch { themePrefs.setThemeMode(mode) } },
                 )
             }
@@ -121,10 +136,16 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun LumeAppRoot(
+private fun MachadosAppRoot(
     themeMode: ThemeMode,
+    pinPrefs: PinLockPreferences,
+    notificationPrefs: NotificationPreferences,
+    notificationSettings: NotificationSettings,
     onSetThemeMode: (ThemeMode) -> Unit,
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val credentialManager = remember(context) { CredentialManager.create(context) }
     var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
 
     DisposableEffect(Unit) {
@@ -140,12 +161,88 @@ private fun LumeAppRoot(
         AuthScreen(onAuthSuccess = { currentUser = Firebase.auth.currentUser })
     } else {
         key(user.uid) {
-            AuthenticatedSessionHost(
-                currentUserId = user.uid,
-                defaultDisplayName = user.displayName.orEmpty(),
-                themeMode = themeMode,
-                onSetThemeMode = onSetThemeMode,
-            )
+            val pinConfig by remember(user.uid) { pinPrefs.observeConfig(user.uid) }
+                .collectAsStateWithLifecycle(initialValue = null)
+            var isPinUnlocked by remember(user.uid) { mutableStateOf(false) }
+            var isEditingPin by remember(user.uid) { mutableStateOf(false) }
+
+            val cfg = pinConfig
+            when {
+                cfg == null -> {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                    }
+                }
+                isEditingPin -> {
+                    PinSetupScreen(
+                        initialPhone = cfg.formattedPhone,
+                        isChangingExisting = true,
+                        onSave = { phone, pin ->
+                            pinPrefs.savePhoneAndPin(user.uid, phone, pin).onSuccess {
+                                isPinUnlocked = true
+                                isEditingPin = false
+                            }
+                        },
+                        onSkipOrCancel = { isEditingPin = false },
+                    )
+                }
+                !cfg.configured -> {
+                    PinSetupScreen(
+                        initialPhone = "",
+                        isChangingExisting = false,
+                        onSave = { phone, pin ->
+                            pinPrefs.savePhoneAndPin(user.uid, phone, pin).onSuccess {
+                                isPinUnlocked = true
+                            }
+                        },
+                        onSkipOrCancel = {
+                            scope.launch {
+                                pinPrefs.skipSetupForNow(user.uid)
+                                isPinUnlocked = true
+                            }
+                        },
+                    )
+                }
+                cfg.enabled && !isPinUnlocked -> {
+                    val now = System.currentTimeMillis()
+                    val lockSecs = if (cfg.lockedUntilMs > now) {
+                        ((cfg.lockedUntilMs - now + 999L) / 1000L).toInt().coerceAtLeast(1)
+                    } else 0
+                    PinUnlockScreen(
+                        defaultPhone = cfg.formattedPhone,
+                        initialLockedSeconds = lockSecs,
+                        onVerify = { phone, pin ->
+                            pinPrefs.verifyPhoneAndPin(user.uid, phone, pin).also { result ->
+                                if (result is PinVerifyResult.Success) {
+                                    isPinUnlocked = true
+                                }
+                            }
+                        },
+                        onResetAndSignOut = {
+                            scope.launch {
+                                pinPrefs.clearForUser(user.uid)
+                                signOutUser(credentialManager, scope)
+                            }
+                        },
+                    )
+                }
+                else -> {
+                    AuthenticatedSessionHost(
+                        currentUserId = user.uid,
+                        defaultDisplayName = user.displayName.orEmpty(),
+                        themeMode = themeMode,
+                        pinConfig = cfg,
+                        notificationPrefs = notificationPrefs,
+                        notificationSettings = notificationSettings,
+                        onSetThemeMode = onSetThemeMode,
+                        onConfigurePin = { isEditingPin = true },
+                        onDisablePin = {
+                            scope.launch { pinPrefs.disablePin(user.uid) }
+                        },
+                        onLockNow = { isPinUnlocked = false },
+                    )
+                }
+            }
         }
     }
 }
@@ -155,7 +252,13 @@ private fun AuthenticatedSessionHost(
     currentUserId: String,
     defaultDisplayName: String,
     themeMode: ThemeMode,
+    pinConfig: PinLockConfig,
+    notificationPrefs: NotificationPreferences,
+    notificationSettings: NotificationSettings,
     onSetThemeMode: (ThemeMode) -> Unit,
+    onConfigurePin: () -> Unit,
+    onDisablePin: () -> Unit,
+    onLockNow: () -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -221,7 +324,13 @@ private fun AuthenticatedSessionHost(
                     familyNotice = familyNotice,
                     onConsumeFamilyNotice = familyViewModel::clearNotice,
                     themeMode = themeMode,
+                    pinConfig = pinConfig,
+                    notificationPrefs = notificationPrefs,
+                    notificationSettings = notificationSettings,
                     onSetThemeMode = onSetThemeMode,
+                    onConfigurePin = onConfigurePin,
+                    onDisablePin = onDisablePin,
+                    onLockNow = onLockNow,
                     onGenerateInvite = { familyViewModel.generateInvite(state.family) },
                     onRevokeInvite = familyViewModel::revokeInvite,
                     onUpdateFamilyDetails = { n, b -> familyViewModel.updateFamilyDetails(state.family.id, n, b) },
@@ -240,7 +349,13 @@ private fun PlannerWorkspace(
     familyNotice: String?,
     onConsumeFamilyNotice: () -> Unit,
     themeMode: ThemeMode,
+    pinConfig: PinLockConfig,
+    notificationPrefs: NotificationPreferences,
+    notificationSettings: NotificationSettings,
     onSetThemeMode: (ThemeMode) -> Unit,
+    onConfigurePin: () -> Unit,
+    onDisablePin: () -> Unit,
+    onLockNow: () -> Unit,
     onGenerateInvite: () -> Unit,
     onRevokeInvite: (String) -> Unit,
     onUpdateFamilyDetails: (String, String) -> Unit,
@@ -269,12 +384,43 @@ private fun PlannerWorkspace(
     val babyAppointments by vm.babyAppointments.collectAsStateWithLifecycle()
     val babyMemories by vm.babyMemories.collectAsStateWithLifecycle()
     val babyExpenses by vm.babyExpenses.collectAsStateWithLifecycle()
+    val babyProfile by vm.babyProfile.collectAsStateWithLifecycle()
+    val babyChecklist by vm.babyChecklist.collectAsStateWithLifecycle()
     val meals by vm.meals.collectAsStateWithLifecycle()
     val shopping by vm.shopping.collectAsStateWithLifecycle()
+    val homeTasks by vm.homeTasks.collectAsStateWithLifecycle()
+    val coupleDates by vm.coupleDates.collectAsStateWithLifecycle()
     val reviews by vm.reviews.collectAsStateWithLifecycle()
     val suggestions by vm.suggestionTemplates.collectAsStateWithLifecycle()
     val msg by vm.message.collectAsStateWithLifecycle()
     val errBanner by vm.errorBanner.collectAsStateWithLifecycle()
+
+    LaunchedEffect(
+        notificationSettings.enabled,
+        notificationSettings.hour,
+        notificationSettings.minute,
+        notificationSettings.notifyDeadlines,
+        notificationSettings.notifyBaby,
+        notificationSettings.notifyRenewals,
+        notificationSettings.notifyMonthlyReview,
+        notificationSettings.notifyCoupleDates,
+        goals,
+        reminders,
+        contracts,
+        babyAppointments,
+        coupleDates,
+    ) {
+        ReminderNotificationScheduler.syncScheduledReminders(
+            context = context.applicationContext,
+            prefs = notificationPrefs,
+            settings = notificationSettings,
+            goals = goals,
+            reminders = reminders,
+            contracts = contracts,
+            babyAppointments = babyAppointments,
+            coupleDates = coupleDates,
+        )
+    }
 
     LaunchedEffect(msg) {
         if (msg != null) {
@@ -367,6 +513,7 @@ private fun PlannerWorkspace(
                     reminders = reminders,
                     contracts = contracts,
                     babyAppointments = babyAppointments,
+                    coupleDates = coupleDates,
                     onToggleReminder = vm::toggleReminder,
                     onDeleteReminder = vm::deleteReminder,
                     onAddReminder = vm::addReminder,
@@ -403,6 +550,8 @@ private fun PlannerWorkspace(
                     appointments = babyAppointments,
                     memories = babyMemories,
                     expenses = babyExpenses,
+                    profile = babyProfile,
+                    checklist = babyChecklist,
                     onSaveAppointment = vm::saveBabyAppointment,
                     onToggleAppointment = vm::toggleBabyAppointment,
                     onDeleteAppointment = vm::deleteBabyAppointment,
@@ -411,6 +560,11 @@ private fun PlannerWorkspace(
                     onAddExpense = vm::addBabyExpense,
                     onToggleExpense = vm::toggleBabyExpense,
                     onDeleteExpense = vm::deleteBabyExpense,
+                    onSaveProfile = vm::saveBabyProfile,
+                    onAddChecklistItem = vm::addBabyChecklistItem,
+                    onToggleChecklistItem = vm::toggleBabyChecklistItem,
+                    onResetChecklist = { vm.resetBabyChecklist(babyChecklist) },
+                    onDeleteChecklistItem = vm::deleteBabyChecklistItem,
                 )
                 4 -> MaisScreen(
                     family = family,
@@ -418,8 +572,12 @@ private fun PlannerWorkspace(
                     activeInvites = activeInvites,
                     meals = meals,
                     shopping = shopping,
+                    homeTasks = homeTasks,
+                    coupleDates = coupleDates,
                     reviews = reviews,
                     themeMode = themeMode,
+                    pinConfig = pinConfig,
+                    notificationSettings = notificationSettings,
                     initialSubpage = maisInitialSubpage,
                     onSubpageConsumed = { maisInitialSubpage = MaisSubpage.MENU },
                     onSaveMealDay = vm::saveMealDay,
@@ -427,21 +585,44 @@ private fun PlannerWorkspace(
                     onToggleShoppingItem = vm::toggleShoppingItem,
                     onDeleteShoppingItem = vm::deleteShoppingItem,
                     onClearCheckedShopping = { vm.clearCheckedShopping(shopping) },
+                    onSaveHomeTask = vm::saveHomeTask,
+                    onToggleHomeTask = vm::toggleHomeTask,
+                    onResetDoneHomeTasks = { vm.resetDoneHomeTasks(homeTasks) },
+                    onDeleteHomeTask = vm::deleteHomeTask,
+                    onSaveCoupleDate = vm::saveCoupleDate,
+                    onDeleteCoupleDate = vm::deleteCoupleDate,
                     onSaveMonthlyReview = vm::saveMonthlyReview,
                     onGenerateInvite = onGenerateInvite,
                     onRevokeInvite = onRevokeInvite,
                     onUpdateFamilyDetails = onUpdateFamilyDetails,
                     onSetThemeMode = onSetThemeMode,
+                    onConfigurePin = onConfigurePin,
+                    onDisablePin = onDisablePin,
+                    onLockNow = onLockNow,
+                    onUpdateNotificationSettings = { transform ->
+                        scope.launch { notificationPrefs.updateSettings(transform) }
+                    },
+                    onTestNotification = {
+                        val sent = ReminderNotificationScheduler.sendTestNotification(
+                            context.applicationContext,
+                            notificationSettings,
+                        )
+                        showToast(
+                            if (sent) "Notificação de teste enviada."
+                            else "Ativa a permissão de notificações do Android para testar.",
+                        )
+                    },
                     onExportCsv = {
                         val ok = ExportHelper.shareCsvExport(
                             context, family.name, goals, reminders, bigExpenses,
                             contracts, babyAppointments, babyMemories, babyExpenses, reviews,
+                            homeTasks, coupleDates,
                         )
                         if (!ok) showToast("Não foi possível exportar o ficheiro CSV.")
                     },
                     onExportIcs = {
                         val count = ExportHelper.shareIcsCalendar(
-                            context, family.name, goals, reminders, contracts, babyAppointments,
+                            context, family.name, goals, reminders, contracts, babyAppointments, coupleDates,
                         )
                         when {
                             count == 0 -> showToast("Ainda não tens datas registadas para exportar.")

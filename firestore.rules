@@ -236,6 +236,47 @@ service cloud.firestore {
              isRecentTimestamp(data.updatedAt);
     }
 
+    function isValidHomeTask(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.frequency in ['SEMANAL', 'QUINZENAL', 'MENSAL', 'PONTUAL'] &&
+             isValidOwnerRole(data.owner) &&
+             isOptionalString(data, 'room', 60) &&
+             data.done is bool &&
+             data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+             isRecentTimestamp(data.createdAt) &&
+             isRecentTimestamp(data.updatedAt);
+    }
+
+    function isValidCoupleDate(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.kind in ['FOLGA', 'FERIAS', 'APOIO_BEBE', 'A_DOIS'] &&
+             isOptionalString(data, 'date', 20) &&
+             isOptionalString(data, 'who', 80) &&
+             isOptionalString(data, 'notes', 300) &&
+             data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+             isRecentTimestamp(data.createdAt) &&
+             isRecentTimestamp(data.updatedAt);
+    }
+
+    function isValidBabyProfile(data) {
+      return isOptionalString(data, 'clothingSize', 60) &&
+             isOptionalString(data, 'diaperSize', 60) &&
+             isOptionalString(data, 'introducedFoods', 1000) &&
+             isOptionalString(data, 'allergiesNotes', 500) &&
+             data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+             isRecentTimestamp(data.createdAt) &&
+             isRecentTimestamp(data.updatedAt);
+    }
+
+    function isValidBabyChecklistItem(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.category in ['PASSEIO', 'CRECHE', 'FARMACIA'] &&
+             data.packed is bool &&
+             data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+             isRecentTimestamp(data.createdAt) &&
+             isRecentTimestamp(data.updatedAt);
+    }
+
     // --- /users/{userId} (strictly private owner-only PII isolation) ---
     match /users/{userId} {
       allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
@@ -514,6 +555,66 @@ service cloud.firestore {
                          incoming().createdAt == existing().createdAt &&
                          incoming().diff(existing()).affectedKeys().hasOnly(['area', 'title', 'firstStep', 'hidden', 'updatedAt']);
         allow delete: if isValidId(templateId) && isFamilyMember(familyId);
+      }
+
+      match /home_tasks/{taskId} {
+        allow get: if isValidId(taskId) && isFamilyMember(familyId);
+        allow list: if isFamilyMember(familyId);
+        allow create: if isValidId(taskId) && isFamilyMember(familyId) &&
+                         incoming().createdByUid == request.auth.uid &&
+                         incoming().keys().hasAll(['title', 'frequency', 'owner', 'done', 'createdByUid', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['title', 'frequency', 'owner', 'room', 'done', 'createdByUid', 'createdAt', 'updatedAt']) &&
+                         isValidHomeTask(incoming());
+        allow update: if isValidHomeTask(incoming()) && isValidId(taskId) && isFamilyMember(familyId) &&
+                         incoming().createdByUid == existing().createdByUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'frequency', 'owner', 'room', 'done', 'updatedAt']);
+        allow delete: if isValidId(taskId) && isFamilyMember(familyId);
+      }
+
+      match /couple_dates/{dateId} {
+        allow get: if isValidId(dateId) && isFamilyMember(familyId);
+        allow list: if isFamilyMember(familyId);
+        allow create: if isValidId(dateId) && isFamilyMember(familyId) &&
+                         incoming().createdByUid == request.auth.uid &&
+                         incoming().keys().hasAll(['title', 'kind', 'createdByUid', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['title', 'kind', 'date', 'who', 'notes', 'createdByUid', 'createdAt', 'updatedAt']) &&
+                         isValidCoupleDate(incoming());
+        allow update: if isValidCoupleDate(incoming()) && isValidId(dateId) && isFamilyMember(familyId) &&
+                         incoming().createdByUid == existing().createdByUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'kind', 'date', 'who', 'notes', 'updatedAt']);
+        allow delete: if isValidId(dateId) && isFamilyMember(familyId);
+      }
+
+      match /baby_profile/{profileId} {
+        allow get: if isValidId(profileId) && isFamilyMember(familyId);
+        allow list: if isFamilyMember(familyId);
+        allow create: if isValidId(profileId) && isFamilyMember(familyId) &&
+                         incoming().createdByUid == request.auth.uid &&
+                         incoming().keys().hasAll(['createdByUid', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['clothingSize', 'diaperSize', 'introducedFoods', 'allergiesNotes', 'createdByUid', 'createdAt', 'updatedAt']) &&
+                         isValidBabyProfile(incoming());
+        allow update: if isValidBabyProfile(incoming()) && isValidId(profileId) && isFamilyMember(familyId) &&
+                         incoming().createdByUid == existing().createdByUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['clothingSize', 'diaperSize', 'introducedFoods', 'allergiesNotes', 'updatedAt']);
+        allow delete: if isValidId(profileId) && isFamilyMember(familyId);
+      }
+
+      match /baby_checklist/{itemId} {
+        allow get: if isValidId(itemId) && isFamilyMember(familyId);
+        allow list: if isFamilyMember(familyId);
+        allow create: if isValidId(itemId) && isFamilyMember(familyId) &&
+                         incoming().createdByUid == request.auth.uid &&
+                         incoming().keys().hasAll(['title', 'category', 'packed', 'createdByUid', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['title', 'category', 'packed', 'createdByUid', 'createdAt', 'updatedAt']) &&
+                         isValidBabyChecklistItem(incoming());
+        allow update: if isValidBabyChecklistItem(incoming()) && isValidId(itemId) && isFamilyMember(familyId) &&
+                         incoming().createdByUid == existing().createdByUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'packed', 'updatedAt']);
+        allow delete: if isValidId(itemId) && isFamilyMember(familyId);
       }
     }
   }

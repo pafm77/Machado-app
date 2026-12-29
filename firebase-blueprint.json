@@ -243,6 +243,67 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["area", "title", "hidden", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "HomeTask": {
+      "title": "HomeTask",
+      "description": "Tarefa ou rotina doméstica partilhada pelo casal.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "frequency": { "type": "string", "enum": ["SEMANAL", "QUINZENAL", "MENSAL", "PONTUAL"] },
+        "owner": { "type": "string", "enum": ["EU", "ELA", "AMBOS"] },
+        "room": { "type": "string" },
+        "done": { "type": "boolean" },
+        "createdByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "frequency", "owner", "done", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "CoupleDate": {
+      "title": "CoupleDate",
+      "description": "Folga, férias, data a dois ou disponibilidade da rede de apoio.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "kind": { "type": "string", "enum": ["FOLGA", "FERIAS", "APOIO_BEBE", "A_DOIS"] },
+        "date": { "type": "string" },
+        "who": { "type": "string" },
+        "notes": { "type": "string" },
+        "createdByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "kind", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "BabyProfile": {
+      "title": "BabyProfile",
+      "description": "Ficha prática da bebé introduzida pelos pais (tamanhos, alimentos e notas).",
+      "type": "object",
+      "properties": {
+        "clothingSize": { "type": "string" },
+        "diaperSize": { "type": "string" },
+        "introducedFoods": { "type": "string" },
+        "allergiesNotes": { "type": "string" },
+        "createdByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["createdByUid", "createdAt", "updatedAt"]
+    },
+    "BabyChecklistItem": {
+      "title": "BabyChecklistItem",
+      "description": "Item da mala de passeio, creche ou farmácia da bebé.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "category": { "type": "string", "enum": ["PASSEIO", "CRECHE", "FARMACIA"] },
+        "packed": { "type": "boolean" },
+        "createdByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "category", "packed", "createdByUid", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -305,6 +366,22 @@
     "/families/{familyId}/suggestion_templates/{templateId}": {
       "schema": { "$ref": "#/entities/SuggestionTemplate" },
       "description": "Sugestões editáveis de objetivos por área."
+    },
+    "/families/{familyId}/home_tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/HomeTask" },
+      "description": "Tarefas e rotinas semanais da casa."
+    },
+    "/families/{familyId}/couple_dates/{dateId}": {
+      "schema": { "$ref": "#/entities/CoupleDate" },
+      "description": "Agenda do casal e rede de apoio."
+    },
+    "/families/{familyId}/baby_profile/{profileId}": {
+      "schema": { "$ref": "#/entities/BabyProfile" },
+      "description": "Ficha prática da bebé (tamanhos, alimentos introduzidos e alergias)."
+    },
+    "/families/{familyId}/baby_checklist/{itemId}": {
+      "schema": { "$ref": "#/entities/BabyChecklistItem" },
+      "description": "Checklist da mala de passeio, creche e farmácia."
     }
   }
 }

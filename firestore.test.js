@@ -321,3 +321,119 @@ test("Shadow fields and invalid IDs/enums are rejected", async () => {
     })
   );
 });
+
+test("Both members can CRUD home_tasks, couple_dates, baby_profile, and baby_checklist; outsiders cannot", async () => {
+  await seedCoupleFamily();
+  const aliceDb = testEnv.authenticatedContext(ALICE).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB).firestore();
+  const charlieDb = testEnv.authenticatedContext(CHARLIE).firestore();
+  const t0 = new Date(Date.now() - 5000);
+  const t1 = new Date(Date.now() - 1000);
+
+  // Home task create & partner toggle
+  await assertSucceeds(
+    aliceDb.collection("families").doc(FAM_ID).collection("home_tasks").doc("task_1").set({
+      title: "Aspirar a sala",
+      frequency: "SEMANAL",
+      owner: "AMBOS",
+      room: "Sala",
+      done: false,
+      createdByUid: ALICE,
+      createdAt: t0,
+      updatedAt: t0,
+    })
+  );
+  await assertSucceeds(
+    bobDb.collection("families").doc(FAM_ID).collection("home_tasks").doc("task_1").update({
+      done: true,
+      updatedAt: t1,
+    })
+  );
+
+  // Couple date create & partner update
+  await assertSucceeds(
+    bobDb.collection("families").doc(FAM_ID).collection("couple_dates").doc("date_1").set({
+      title: "Avós ficam com a bebé",
+      kind: "APOIO_BEBE",
+      date: "2027-02-14",
+      who: "Avós maternos",
+      notes: "Das 19h às 23h",
+      createdByUid: BOB,
+      createdAt: t0,
+      updatedAt: t0,
+    })
+  );
+  await assertSucceeds(
+    aliceDb.collection("families").doc(FAM_ID).collection("couple_dates").doc("date_1").update({
+      notes: "Confirmado",
+      updatedAt: t1,
+    })
+  );
+
+  // Baby practical profile create & partner update
+  await assertSucceeds(
+    aliceDb.collection("families").doc(FAM_ID).collection("baby_profile").doc("current").set({
+      clothingSize: "6-9 meses",
+      diaperSize: "Tamanho 3",
+      introducedFoods: "Abóbora, cenoura, batata-doce",
+      allergiesNotes: "Nenhuma conhecida",
+      createdByUid: ALICE,
+      createdAt: t0,
+      updatedAt: t0,
+    })
+  );
+  await assertSucceeds(
+    bobDb.collection("families").doc(FAM_ID).collection("baby_profile").doc("current").update({
+      diaperSize: "Tamanho 4",
+      updatedAt: t1,
+    })
+  );
+
+  // Baby checklist create & partner toggle
+  await assertSucceeds(
+    aliceDb.collection("families").doc(FAM_ID).collection("baby_checklist").doc("item_1").set({
+      title: "Fraldas (4 unidades)",
+      category: "PASSEIO",
+      packed: false,
+      createdByUid: ALICE,
+      createdAt: t0,
+      updatedAt: t0,
+    })
+  );
+  await assertSucceeds(
+    bobDb.collection("families").doc(FAM_ID).collection("baby_checklist").doc("item_1").update({
+      packed: true,
+      updatedAt: t1,
+    })
+  );
+
+  // Invalid enums rejected
+  await assertFails(
+    aliceDb.collection("families").doc(FAM_ID).collection("home_tasks").doc("bad_freq").set({
+      title: "Bad",
+      frequency: "DAILY",
+      owner: "EU",
+      done: false,
+      createdByUid: ALICE,
+      createdAt: t0,
+      updatedAt: t0,
+    })
+  );
+  await assertFails(
+    aliceDb.collection("families").doc(FAM_ID).collection("baby_checklist").doc("bad_cat").set({
+      title: "Bad",
+      category: "OTHER",
+      packed: false,
+      createdByUid: ALICE,
+      createdAt: t0,
+      updatedAt: t0,
+    })
+  );
+
+  // Outsider blocked on all 4 new subcollections
+  await assertFails(charlieDb.collection("families").doc(FAM_ID).collection("home_tasks").get());
+  await assertFails(charlieDb.collection("families").doc(FAM_ID).collection("couple_dates").get());
+  await assertFails(charlieDb.collection("families").doc(FAM_ID).collection("baby_profile").doc("current").get());
+  await assertFails(charlieDb.collection("families").doc(FAM_ID).collection("baby_checklist").get());
+});
+

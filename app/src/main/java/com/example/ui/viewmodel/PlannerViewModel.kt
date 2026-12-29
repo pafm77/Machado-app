@@ -4,16 +4,22 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.AppointmentKind
 import com.example.data.BabyAppointment
+import com.example.data.BabyBagCategory
+import com.example.data.BabyChecklistItem
 import com.example.data.BabyExpense
 import com.example.data.BabyMemory
+import com.example.data.BabyProfile
 import com.example.data.BigExpense
 import com.example.data.BillingCycle
 import com.example.data.ContractItem
 import com.example.data.ContractKind
+import com.example.data.CoupleDate
+import com.example.data.CoupleDateKind
 import com.example.data.FinanceTargets
 import com.example.data.Goal
 import com.example.data.GoalArea
 import com.example.data.GoalStatus
+import com.example.data.HomeTask
 import com.example.data.MealDay
 import com.example.data.MonthlyReview
 import com.example.data.OwnerRole
@@ -22,6 +28,7 @@ import com.example.data.Reminder
 import com.example.data.ShoppingItem
 import com.example.data.SubtaskItem
 import com.example.data.SuggestionTemplate
+import com.example.data.TaskFrequency
 import com.example.data.friendlyFirestoreMessage
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
@@ -75,6 +82,11 @@ class PlannerViewModel(
     val reviews: StateFlow<List<MonthlyReview>> = repository.observeReviews(familyId).toSafeState(emptyList())
     val suggestionTemplates: StateFlow<List<SuggestionTemplate>> =
         repository.observeSuggestionTemplates(familyId).toSafeState(emptyList())
+    val homeTasks: StateFlow<List<HomeTask>> = repository.observeHomeTasks(familyId).toSafeState(emptyList())
+    val coupleDates: StateFlow<List<CoupleDate>> = repository.observeCoupleDates(familyId).toSafeState(emptyList())
+    val babyProfile: StateFlow<BabyProfile?> = repository.observeBabyProfile(familyId).toSafeState(null)
+    val babyChecklist: StateFlow<List<BabyChecklistItem>> =
+        repository.observeBabyChecklist(familyId).toSafeState(emptyList())
 
     private fun runMutation(successMessage: String? = null, block: suspend () -> Result<Unit>) {
         viewModelScope.launch {
@@ -260,4 +272,71 @@ class PlannerViewModel(
         runMutation("Revisão mensal guardada.") {
             repository.saveMonthlyReview(familyId, yearMonth, wentWell, toAdjust, exists)
         }
+
+    // Home tasks
+    fun saveHomeTask(
+        existingId: String?,
+        title: String,
+        frequency: TaskFrequency,
+        owner: OwnerRole,
+        room: String,
+        done: Boolean,
+    ) = runMutation("Tarefa de casa guardada.") {
+        repository.saveHomeTask(familyId, existingId, title, frequency, owner, room, done)
+    }
+
+    fun toggleHomeTask(task: HomeTask) = runMutation {
+        repository.toggleHomeTask(familyId, task)
+    }
+
+    fun resetDoneHomeTasks(tasks: List<HomeTask>) = runMutation("Tarefas concluídas repostas.") {
+        repository.resetDoneHomeTasks(familyId, tasks)
+    }
+
+    fun deleteHomeTask(id: String) = runMutation("Tarefa removida.") {
+        repository.deleteHomeTask(familyId, id)
+    }
+
+    // Couple dates & support network
+    fun saveCoupleDate(
+        existingId: String?,
+        title: String,
+        kind: CoupleDateKind,
+        date: String,
+        who: String,
+        notes: String,
+    ) = runMutation("Data guardada na agenda.") {
+        repository.saveCoupleDate(familyId, existingId, title, kind, date, who, notes)
+    }
+
+    fun deleteCoupleDate(id: String) = runMutation("Data removida.") {
+        repository.deleteCoupleDate(familyId, id)
+    }
+
+    // Baby practical profile & bag checklist
+    fun saveBabyProfile(
+        exists: Boolean,
+        clothingSize: String,
+        diaperSize: String,
+        introducedFoods: String,
+        allergiesNotes: String,
+    ) = runMutation("Ficha prática guardada.") {
+        repository.saveBabyProfile(familyId, exists, clothingSize, diaperSize, introducedFoods, allergiesNotes)
+    }
+
+    fun addBabyChecklistItem(title: String, category: BabyBagCategory) = runMutation {
+        repository.addBabyChecklistItem(familyId, title, category)
+    }
+
+    fun toggleBabyChecklistItem(item: BabyChecklistItem) = runMutation {
+        repository.toggleBabyChecklistItem(familyId, item)
+    }
+
+    fun resetBabyChecklist(items: List<BabyChecklistItem>) = runMutation("Mala pronta para voltar a preparar.") {
+        repository.resetBabyChecklist(familyId, items)
+    }
+
+    fun deleteBabyChecklistItem(id: String) = runMutation {
+        repository.deleteBabyChecklistItem(familyId, id)
+    }
 }

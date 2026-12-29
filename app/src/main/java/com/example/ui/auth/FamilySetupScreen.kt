@@ -80,7 +80,7 @@ fun FamilySetupScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "Lume",
+                        text = "Machado's Family",
                         style = MaterialTheme.typography.headlineMedium,
                         color = MaterialTheme.colorScheme.primary,
                     )
@@ -163,7 +163,7 @@ fun FamilySetupScreen(
                                 value = familyName,
                                 onValueChange = { familyName = it },
                                 label = { Text("Nome da família ou da casa") },
-                                placeholder = { Text("Ex.: Família Silva") },
+                                placeholder = { Text("Ex.: Machado's Family") },
                                 singleLine = true,
                                 shape = RoundedCornerShape(16.dp),
                                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),

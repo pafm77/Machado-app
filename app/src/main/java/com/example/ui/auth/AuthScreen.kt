@@ -220,15 +220,16 @@ fun AuthScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
-                    text = "Lume",
+                    text = "Machado's Family",
                     style = MaterialTheme.typography.displayLarge,
                     color = MaterialTheme.colorScheme.onBackground,
+                    textAlign = TextAlign.Center,
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     text = "O nosso 2027, a três",
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
 
                 Spacer(modifier = Modifier.height(28.dp))
@@ -341,7 +342,7 @@ fun AuthScreen(
                             modifier = Modifier.size(16.dp),
                         )
                         Text(
-                            text = "Privado e exclusivo para os 2 membros da família",
+                            text = "Liga a conta Google uma vez para sincronizar; depois acedes com o teu telemóvel e PIN de 4 dígitos.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

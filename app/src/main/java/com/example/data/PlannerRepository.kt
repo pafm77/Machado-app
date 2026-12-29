@@ -50,6 +50,21 @@ class PlannerRepository(private val db: FirebaseFirestore) {
     fun observeReviews(familyId: String): Flow<List<MonthlyReview>> = observeList(familyId, "monthly_reviews")
     fun observeSuggestionTemplates(familyId: String): Flow<List<SuggestionTemplate>> =
         observeList(familyId, "suggestion_templates")
+    fun observeHomeTasks(familyId: String): Flow<List<HomeTask>> = observeList(familyId, "home_tasks")
+    fun observeCoupleDates(familyId: String): Flow<List<CoupleDate>> = observeList(familyId, "couple_dates")
+    fun observeBabyChecklist(familyId: String): Flow<List<BabyChecklistItem>> = observeList(familyId, "baby_checklist")
+
+    fun observeBabyProfile(familyId: String): Flow<BabyProfile?> =
+        fam(familyId).collection("baby_profile").document("current")
+            .snapshots()
+            .map { snap ->
+                if (!snap.exists()) null
+                else snap.toObject(BabyProfile::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+            }
+            .catch { error ->
+                logIfActive(error, OperationType.GET, "families/$familyId/baby_profile/current")
+                throw error
+            }
 
     fun observeFinanceTargets(familyId: String): Flow<FinanceTargets?> =
         fam(familyId).collection("finance_targets").document("2027")
@@ -632,6 +647,209 @@ class PlannerRepository(private val db: FirebaseFirestore) {
         runWrite(OperationType.DELETE, "families/$familyId/suggestion_templates/$id") {
             requireUserId()
             fam(familyId).collection("suggestion_templates").document(id).delete().await()
+        }
+
+    // --- HOME TASKS ---
+    suspend fun saveHomeTask(
+        familyId: String,
+        existingId: String?,
+        title: String,
+        frequency: TaskFrequency,
+        owner: OwnerRole,
+        room: String,
+        done: Boolean,
+    ): Result<Unit> = runWrite(
+        if (existingId.isNullOrBlank()) OperationType.CREATE else OperationType.UPDATE,
+        "families/$familyId/home_tasks",
+    ) {
+        val uid = requireUserId()
+        val clean = title.trim().take(120)
+        require(clean.isNotEmpty()) { "Indica a tarefa de casa." }
+        val col = fam(familyId).collection("home_tasks")
+        if (existingId.isNullOrBlank()) {
+            val payload = buildMap<String, Any> {
+                put("title", clean)
+                put("frequency", frequency.name)
+                put("owner", owner.name)
+                if (room.isNotBlank()) put("room", room.trim().take(60))
+                put("done", done)
+                put("createdByUid", uid)
+                put("createdAt", FieldValue.serverTimestamp())
+                put("updatedAt", FieldValue.serverTimestamp())
+            }
+            col.document().set(payload).await()
+        } else {
+            col.document(existingId).update(
+                mapOf(
+                    "title" to clean,
+                    "frequency" to frequency.name,
+                    "owner" to owner.name,
+                    "room" to room.trim().take(60),
+                    "done" to done,
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                ),
+            ).await()
+        }
+    }
+
+    suspend fun toggleHomeTask(familyId: String, task: HomeTask): Result<Unit> =
+        runWrite(OperationType.UPDATE, "families/$familyId/home_tasks/${task.id}") {
+            requireUserId()
+            fam(familyId).collection("home_tasks").document(task.id).update(
+                mapOf("done" to !task.done, "updatedAt" to FieldValue.serverTimestamp()),
+            ).await()
+        }
+
+    suspend fun resetDoneHomeTasks(familyId: String, tasks: List<HomeTask>): Result<Unit> =
+        runWrite(OperationType.UPDATE, "families/$familyId/home_tasks") {
+            requireUserId()
+            val doneTasks = tasks.filter { it.done }
+            if (doneTasks.isEmpty()) return@runWrite
+            val batch = db.batch()
+            doneTasks.forEach { t ->
+                batch.update(
+                    fam(familyId).collection("home_tasks").document(t.id),
+                    mapOf("done" to false, "updatedAt" to FieldValue.serverTimestamp()),
+                )
+            }
+            batch.commit().await()
+        }
+
+    suspend fun deleteHomeTask(familyId: String, id: String): Result<Unit> =
+        runWrite(OperationType.DELETE, "families/$familyId/home_tasks/$id") {
+            requireUserId()
+            fam(familyId).collection("home_tasks").document(id).delete().await()
+        }
+
+    // --- COUPLE DATES & SUPPORT NETWORK ---
+    suspend fun saveCoupleDate(
+        familyId: String,
+        existingId: String?,
+        title: String,
+        kind: CoupleDateKind,
+        date: String,
+        who: String,
+        notes: String,
+    ): Result<Unit> = runWrite(
+        if (existingId.isNullOrBlank()) OperationType.CREATE else OperationType.UPDATE,
+        "families/$familyId/couple_dates",
+    ) {
+        val uid = requireUserId()
+        val clean = title.trim().take(120)
+        require(clean.isNotEmpty()) { "Indica o título da data ou apoio." }
+        val col = fam(familyId).collection("couple_dates")
+        if (existingId.isNullOrBlank()) {
+            val payload = buildMap<String, Any> {
+                put("title", clean)
+                put("kind", kind.name)
+                if (date.isNotBlank()) put("date", date.trim().take(20))
+                if (who.isNotBlank()) put("who", who.trim().take(80))
+                if (notes.isNotBlank()) put("notes", notes.trim().take(300))
+                put("createdByUid", uid)
+                put("createdAt", FieldValue.serverTimestamp())
+                put("updatedAt", FieldValue.serverTimestamp())
+            }
+            col.document().set(payload).await()
+        } else {
+            col.document(existingId).update(
+                mapOf(
+                    "title" to clean,
+                    "kind" to kind.name,
+                    "date" to date.trim().take(20),
+                    "who" to who.trim().take(80),
+                    "notes" to notes.trim().take(300),
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                ),
+            ).await()
+        }
+    }
+
+    suspend fun deleteCoupleDate(familyId: String, id: String): Result<Unit> =
+        runWrite(OperationType.DELETE, "families/$familyId/couple_dates/$id") {
+            requireUserId()
+            fam(familyId).collection("couple_dates").document(id).delete().await()
+        }
+
+    // --- BABY PRACTICAL PROFILE & BAG CHECKLIST ---
+    suspend fun saveBabyProfile(
+        familyId: String,
+        exists: Boolean,
+        clothingSize: String,
+        diaperSize: String,
+        introducedFoods: String,
+        allergiesNotes: String,
+    ): Result<Unit> = runWrite(
+        if (exists) OperationType.UPDATE else OperationType.CREATE,
+        "families/$familyId/baby_profile/current",
+    ) {
+        val uid = requireUserId()
+        val ref = fam(familyId).collection("baby_profile").document("current")
+        val fields = mapOf(
+            "clothingSize" to clothingSize.trim().take(60),
+            "diaperSize" to diaperSize.trim().take(60),
+            "introducedFoods" to introducedFoods.trim().take(1000),
+            "allergiesNotes" to allergiesNotes.trim().take(500),
+            "updatedAt" to FieldValue.serverTimestamp(),
+        )
+        if (exists) {
+            ref.update(fields).await()
+        } else {
+            ref.set(
+                fields + mapOf(
+                    "createdByUid" to uid,
+                    "createdAt" to FieldValue.serverTimestamp(),
+                ),
+            ).await()
+        }
+    }
+
+    suspend fun addBabyChecklistItem(
+        familyId: String,
+        title: String,
+        category: BabyBagCategory,
+    ): Result<Unit> = runWrite(OperationType.CREATE, "families/$familyId/baby_checklist") {
+        val uid = requireUserId()
+        val clean = title.trim().take(120)
+        require(clean.isNotEmpty()) { "Indica o item para a mala." }
+        fam(familyId).collection("baby_checklist").document().set(
+            mapOf(
+                "title" to clean,
+                "category" to category.name,
+                "packed" to false,
+                "createdByUid" to uid,
+                "createdAt" to FieldValue.serverTimestamp(),
+                "updatedAt" to FieldValue.serverTimestamp(),
+            ),
+        ).await()
+    }
+
+    suspend fun toggleBabyChecklistItem(familyId: String, item: BabyChecklistItem): Result<Unit> =
+        runWrite(OperationType.UPDATE, "families/$familyId/baby_checklist/${item.id}") {
+            requireUserId()
+            fam(familyId).collection("baby_checklist").document(item.id).update(
+                mapOf("packed" to !item.packed, "updatedAt" to FieldValue.serverTimestamp()),
+            ).await()
+        }
+
+    suspend fun resetBabyChecklist(familyId: String, items: List<BabyChecklistItem>): Result<Unit> =
+        runWrite(OperationType.UPDATE, "families/$familyId/baby_checklist") {
+            requireUserId()
+            val packed = items.filter { it.packed }
+            if (packed.isEmpty()) return@runWrite
+            val batch = db.batch()
+            packed.forEach { item ->
+                batch.update(
+                    fam(familyId).collection("baby_checklist").document(item.id),
+                    mapOf("packed" to false, "updatedAt" to FieldValue.serverTimestamp()),
+                )
+            }
+            batch.commit().await()
+        }
+
+    suspend fun deleteBabyChecklistItem(familyId: String, id: String): Result<Unit> =
+        runWrite(OperationType.DELETE, "families/$familyId/baby_checklist/$id") {
+            requireUserId()
+            fam(familyId).collection("baby_checklist").document(id).delete().await()
         }
 
     private suspend fun runWrite(
