@@ -1,0 +1,310 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Perfil privado do utilizador autenticado com referência à família.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "UID do utilizador autenticado." },
+        "displayName": { "type": "string", "description": "Nome a apresentar." },
+        "email": { "type": "string", "description": "Email Google privado." },
+        "photoUrl": { "type": "string", "description": "URL opcional da foto de perfil." },
+        "familyId": { "type": "string", "description": "ID da família atual, quando associada." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Submeter com FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Submeter com FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "displayName", "createdAt", "updatedAt"]
+    },
+    "Family": {
+      "title": "Family",
+      "description": "Agregado familiar partilhado entre no máximo 2 membros.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Nome da família ou da casa." },
+        "ownerUid": { "type": "string", "description": "UID do criador da família (imutável)." },
+        "ownerName": { "type": "string", "description": "Nome de exibição do criador." },
+        "partnerUid": { "type": "string", "description": "UID do segundo membro, após aceitar convite." },
+        "partnerName": { "type": "string", "description": "Nome de exibição do segundo membro." },
+        "memberUids": { "type": "array", "description": "Lista com 1 ou 2 UIDs autorizados." },
+        "babyName": { "type": "string", "description": "Nome ou alcunha opcional do bebé." },
+        "lastInviteCode": { "type": "string", "description": "Código de uso único usado para entrar." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "ownerUid", "ownerName", "memberUids", "createdAt", "updatedAt"]
+    },
+    "InviteCode": {
+      "title": "InviteCode",
+      "description": "Código de convite de uso único para associar o segundo membro.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "description": "Código aleatório de 8 caracteres alfanuméricos." },
+        "familyId": { "type": "string" },
+        "familyName": { "type": "string" },
+        "createdByUid": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "used": { "type": "boolean" },
+        "usedByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "familyId", "familyName", "createdByUid", "memberUids", "used", "createdAt", "updatedAt"]
+    },
+    "Goal": {
+      "title": "Goal",
+      "description": "Objetivo do casal numa das 11 áreas de vida.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "area": {
+          "type": "string",
+          "enum": ["SAUDE", "AUTOCUIDADO", "DESENVOLVIMENTO", "FAMILIA", "VIDA_A_DOIS", "AMIZADES", "LAZER", "PROFISSIONAL", "PROJETOS", "FINANCAS", "CASA"]
+        },
+        "targetDate": { "type": "string" },
+        "estimatedCost": { "type": "number" },
+        "firstStep": { "type": "string" },
+        "owner": { "type": "string", "enum": ["EU", "ELA", "AMBOS"] },
+        "progress": { "type": "integer" },
+        "status": { "type": "string", "enum": ["ACTIVE", "COMPLETED", "PAUSED"] },
+        "subtasks": { "type": "array" },
+        "createdByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "area", "estimatedCost", "owner", "progress", "status", "subtasks", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "Reminder": {
+      "title": "Reminder",
+      "description": "Lembrete ou próximo passo rápido no ecrã Hoje.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "dueDate": { "type": "string" },
+        "owner": { "type": "string", "enum": ["EU", "ELA", "AMBOS"] },
+        "done": { "type": "boolean" },
+        "createdByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "owner", "done", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "FinanceTargets": {
+      "title": "FinanceTargets",
+      "description": "Metas financeiras anuais da família em euros.",
+      "type": "object",
+      "properties": {
+        "year": { "type": "integer" },
+        "monthlySaving": { "type": "number" },
+        "yearEndTotal": { "type": "number" },
+        "emergencyFund": { "type": "number" },
+        "investment": { "type": "number" },
+        "debtPayoff": { "type": "number" },
+        "currentSaved": { "type": "number" },
+        "currentEmergencyFund": { "type": "number" },
+        "currentInvestment": { "type": "number" },
+        "currentDebtPaid": { "type": "number" },
+        "createdByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["year", "monthlySaving", "yearEndTotal", "emergencyFund", "investment", "debtPayoff", "currentSaved", "currentEmergencyFund", "currentInvestment", "currentDebtPaid", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "BigExpense": {
+      "title": "BigExpense",
+      "description": "Grande despesa prevista para um mês específico do ano.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "month": { "type": "integer" },
+        "amount": { "type": "number" },
+        "category": { "type": "string" },
+        "paid": { "type": "boolean" },
+        "createdByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "month", "amount", "paid", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "ContractItem": {
+      "title": "ContractItem",
+      "description": "Seguro, contrato ou subscrição com data de renovação.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "kind": { "type": "string", "enum": ["SEGURO", "CONTRATO", "SUBSCRICAO"] },
+        "cost": { "type": "number" },
+        "billingCycle": { "type": "string", "enum": ["MENSAL", "ANUAL"] },
+        "renewalDate": { "type": "string" },
+        "notes": { "type": "string" },
+        "createdByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "kind", "cost", "billingCycle", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "BabyAppointment": {
+      "title": "BabyAppointment",
+      "description": "Consulta ou vacina do bebé introduzida pelos pais.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "kind": { "type": "string", "enum": ["CONSULTA", "VACINA"] },
+        "date": { "type": "string" },
+        "notes": { "type": "string" },
+        "completed": { "type": "boolean" },
+        "createdByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "kind", "completed", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "BabyMemory": {
+      "title": "BabyMemory",
+      "description": "Marco ou memória mensal da bebé em texto.",
+      "type": "object",
+      "properties": {
+        "month": { "type": "integer" },
+        "year": { "type": "integer" },
+        "text": { "type": "string" },
+        "createdByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["month", "year", "text", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "BabyExpense": {
+      "title": "BabyExpense",
+      "description": "Despesa prevista para o bebé.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "month": { "type": "integer" },
+        "amount": { "type": "number" },
+        "purchased": { "type": "boolean" },
+        "createdByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "month", "amount", "purchased", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "MealDay": {
+      "title": "MealDay",
+      "description": "Planeamento diário de refeições da semana.",
+      "type": "object",
+      "properties": {
+        "dayIndex": { "type": "integer" },
+        "lunch": { "type": "string" },
+        "dinner": { "type": "string" },
+        "createdByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["dayIndex", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "ShoppingItem": {
+      "title": "ShoppingItem",
+      "description": "Item da lista de compras partilhada.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "quantity": { "type": "string" },
+        "checked": { "type": "boolean" },
+        "createdByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "checked", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "MonthlyReview": {
+      "title": "MonthlyReview",
+      "description": "Revisão mensal de 5 minutos (o que correu bem e o que ajustar).",
+      "type": "object",
+      "properties": {
+        "yearMonth": { "type": "string" },
+        "wentWell": { "type": "string" },
+        "toAdjust": { "type": "string" },
+        "createdByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["yearMonth", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "SuggestionTemplate": {
+      "title": "SuggestionTemplate",
+      "description": "Sugestão editável de objetivo por área.",
+      "type": "object",
+      "properties": {
+        "area": { "type": "string" },
+        "title": { "type": "string" },
+        "firstStep": { "type": "string" },
+        "hidden": { "type": "boolean" },
+        "createdByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["area", "title", "hidden", "createdByUid", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Perfis privados de utilizador isolados por UID."
+    },
+    "/families/{familyId}": {
+      "schema": { "$ref": "#/entities/Family" },
+      "description": "Agregados familiares (máx. 2 membros)."
+    },
+    "/invites/{code}": {
+      "schema": { "$ref": "#/entities/InviteCode" },
+      "description": "Códigos de convite de uso único."
+    },
+    "/families/{familyId}/goals/{goalId}": {
+      "schema": { "$ref": "#/entities/Goal" },
+      "description": "Objetivos partilhados."
+    },
+    "/families/{familyId}/reminders/{reminderId}": {
+      "schema": { "$ref": "#/entities/Reminder" },
+      "description": "Lembretes e próximos passos."
+    },
+    "/families/{familyId}/finance_targets/{targetId}": {
+      "schema": { "$ref": "#/entities/FinanceTargets" },
+      "description": "Metas financeiras em euros."
+    },
+    "/families/{familyId}/big_expenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/BigExpense" },
+      "description": "Grandes despesas anuais por mês."
+    },
+    "/families/{familyId}/contracts/{contractId}": {
+      "schema": { "$ref": "#/entities/ContractItem" },
+      "description": "Seguros, contratos e subscrições."
+    },
+    "/families/{familyId}/baby_appointments/{appointmentId}": {
+      "schema": { "$ref": "#/entities/BabyAppointment" },
+      "description": "Consultas e vacinas da bebé."
+    },
+    "/families/{familyId}/baby_memories/{memoryId}": {
+      "schema": { "$ref": "#/entities/BabyMemory" },
+      "description": "Marcos e memórias mensais."
+    },
+    "/families/{familyId}/baby_expenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/BabyExpense" },
+      "description": "Despesas previstas do bebé."
+    },
+    "/families/{familyId}/meals/{dayKey}": {
+      "schema": { "$ref": "#/entities/MealDay" },
+      "description": "Planeamento semanal de refeições."
+    },
+    "/families/{familyId}/shopping/{itemId}": {
+      "schema": { "$ref": "#/entities/ShoppingItem" },
+      "description": "Lista de compras partilhada."
+    },
+    "/families/{familyId}/monthly_reviews/{yearMonth}": {
+      "schema": { "$ref": "#/entities/MonthlyReview" },
+      "description": "Revisão mensal de 5 minutos."
+    },
+    "/families/{familyId}/suggestion_templates/{templateId}": {
+      "schema": { "$ref": "#/entities/SuggestionTemplate" },
+      "description": "Sugestões editáveis de objetivos por área."
+    }
+  }
+}

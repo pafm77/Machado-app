@@ -1,0 +1,6 @@
+{
+  "name": "Lume",
+  "description": "Planeador anual partilhado para casal e família (PT-PT): objetivos, finanças em €, acompanhamento do bebé, refeições, compras e revisão mensal.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
