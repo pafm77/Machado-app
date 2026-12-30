@@ -1,85 +1,61 @@
 package com.example.ui.theme
 
 import android.app.Activity
-import androidx.compose.foundation.isSystemInDarkTheme
+import android.graphics.drawable.ColorDrawable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 
+/**
+ * Retained for non-destructive compatibility with previously stored preferences.
+ * Any value always resolves to the permanent Monochrome Dark theme.
+ */
 enum class ThemeMode {
     SYSTEM, LIGHT, DARK
 }
 
-private val LightColors = lightColorScheme(
-    primary = NeutralPrimaryLight,
-    onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = NeutralPrimaryContainerLight,
-    onPrimaryContainer = OnNeutralPrimaryContainerLight,
-    secondary = NeutralSecondaryLight,
-    onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = NeutralSecondaryContainerLight,
-    onSecondaryContainer = OnNeutralSecondaryContainerLight,
-    tertiary = NeutralTertiaryLight,
-    onTertiary = Color(0xFFFFFFFF),
-    tertiaryContainer = NeutralTertiaryContainerLight,
-    onTertiaryContainer = OnNeutralTertiaryContainerLight,
-    background = NeutralBackgroundLight,
-    onBackground = CharcoalInkLight,
-    surface = NeutralSurfaceLight,
-    onSurface = CharcoalInkLight,
-    surfaceVariant = NeutralContainerHighLight,
-    onSurfaceVariant = StoneMutedLight,
-    surfaceContainerLowest = NeutralContainerLowestLight,
-    surfaceContainerLow = NeutralContainerLowLight,
-    surfaceContainer = NeutralContainerLight,
-    surfaceContainerHigh = NeutralContainerHighLight,
-    surfaceContainerHighest = NeutralContainerHighestLight,
-    outline = NeutralOutlineLight,
-    outlineVariant = NeutralOutlineVariantLight,
-    error = ErrorLight,
-    onError = Color(0xFFFFFFFF),
-    errorContainer = ErrorContainerLight,
-    onErrorContainer = Color(0xFF410E0B),
-)
-
-private val DarkColors = darkColorScheme(
-    primary = NeutralPrimaryDark,
-    onPrimary = OnNeutralPrimaryDark,
-    primaryContainer = NeutralPrimaryContainerDark,
-    onPrimaryContainer = OnNeutralPrimaryContainerDark,
-    secondary = NeutralSecondaryDark,
-    onSecondary = OnNeutralSecondaryDark,
-    secondaryContainer = NeutralSecondaryContainerDark,
-    onSecondaryContainer = OnNeutralSecondaryContainerDark,
-    tertiary = NeutralTertiaryDark,
-    onTertiary = OnNeutralTertiaryDark,
-    tertiaryContainer = NeutralTertiaryContainerDark,
-    onTertiaryContainer = OnNeutralTertiaryContainerDark,
-    background = NeutralBackgroundDark,
-    onBackground = AlabasterInkDark,
-    surface = NeutralSurfaceDark,
-    onSurface = AlabasterInkDark,
-    surfaceVariant = NeutralContainerHighDark,
-    onSurfaceVariant = StoneMutedDark,
-    surfaceContainerLowest = NeutralContainerLowestDark,
-    surfaceContainerLow = NeutralContainerLowDark,
-    surfaceContainer = NeutralContainerDark,
-    surfaceContainerHigh = NeutralContainerHighDark,
-    surfaceContainerHighest = NeutralContainerHighestDark,
-    outline = NeutralOutlineDark,
-    outlineVariant = NeutralOutlineVariantDark,
-    error = ErrorDark,
-    onError = Color(0xFF4E1B18),
-    errorContainer = ErrorContainerDark,
-    onErrorContainer = Color(0xFFF6E2E0),
+private val MonochromeDarkColors = darkColorScheme(
+    primary = MonoHighlight,
+    onPrimary = MonoDeepBlack,
+    primaryContainer = MonoElevated,
+    onPrimaryContainer = MonoHighlight,
+    secondary = MonoTextPrimary,
+    onSecondary = MonoDeepBlack,
+    secondaryContainer = MonoCard,
+    onSecondaryContainer = MonoTextPrimary,
+    tertiary = MonoTextSecondary,
+    onTertiary = MonoDeepBlack,
+    tertiaryContainer = MonoElevated,
+    onTertiaryContainer = MonoTextPrimary,
+    background = MonoBackground,
+    onBackground = MonoTextPrimary,
+    surface = MonoBackground,
+    onSurface = MonoTextPrimary,
+    surfaceVariant = MonoElevated,
+    onSurfaceVariant = MonoTextSecondary,
+    surfaceContainerLowest = MonoCard,
+    surfaceContainerLow = MonoCard,
+    surfaceContainer = MonoElevated,
+    surfaceContainerHigh = MonoElevated,
+    surfaceContainerHighest = MonoOutline,
+    outline = MonoOutline,
+    outlineVariant = MonoOutline,
+    // Strictly achromatic error/warning feedback (communicated via icon, border & contrast).
+    error = MonoHighlight,
+    onError = MonoDeepBlack,
+    errorContainer = MonoElevated,
+    onErrorContainer = MonoHighlight,
+    inverseSurface = MonoTextPrimary,
+    inverseOnSurface = MonoDeepBlack,
+    inversePrimary = MonoBackground,
+    scrim = MonoDeepBlack,
 )
 
 val NossoShapes = Shapes(
@@ -91,29 +67,24 @@ val NossoShapes = Shapes(
 
 @Composable
 fun Nosso2027Theme(
-    themeMode: ThemeMode = ThemeMode.SYSTEM,
+    @Suppress("UNUSED_PARAMETER") themeMode: ThemeMode = ThemeMode.DARK,
     content: @Composable () -> Unit,
 ) {
-    val darkTheme = when (themeMode) {
-        ThemeMode.SYSTEM -> isSystemInDarkTheme()
-        ThemeMode.LIGHT -> false
-        ThemeMode.DARK -> true
-    }
-    val colorScheme = if (darkTheme) DarkColors else LightColors
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as? Activity)?.window
             if (window != null) {
+                window.setBackgroundDrawable(ColorDrawable(MonoBackground.toArgb()))
                 val controller = WindowCompat.getInsetsController(window, view)
-                controller.isAppearanceLightStatusBars = !darkTheme
-                controller.isAppearanceLightNavigationBars = !darkTheme
+                controller.isAppearanceLightStatusBars = false
+                controller.isAppearanceLightNavigationBars = false
             }
         }
     }
 
     MaterialTheme(
-        colorScheme = colorScheme,
+        colorScheme = MonochromeDarkColors,
         typography = Typography,
         shapes = NossoShapes,
         content = content,

@@ -56,6 +56,7 @@ import com.example.data.BillingCycle
 import com.example.data.ContractItem
 import com.example.data.ContractKind
 import com.example.data.FinanceTargets
+import com.example.data.MonthlySaving
 import com.example.data.PtFormat
 import com.example.ui.components.EditorialCard
 import com.example.ui.components.EmptyStateCard
@@ -67,6 +68,7 @@ import com.example.ui.components.parseEuroInput
 @Composable
 fun FinancasScreen(
     targets: FinanceTargets?,
+    monthlySavings: List<MonthlySaving>,
     bigExpenses: List<BigExpense>,
     contracts: List<ContractItem>,
     onSaveTargets: (
@@ -81,14 +83,19 @@ fun FinancasScreen(
         currentInvestment: Double,
         currentDebtPaid: Double,
     ) -> Unit,
+    onSaveMonthlySaving: (yearMonth: String, saved: Double, invested: Double, debtPaid: Double, notes: String, exists: Boolean) -> Unit,
     onSaveBigExpense: (existingId: String?, title: String, month: Int, amount: Double, category: String, paid: Boolean) -> Unit,
     onToggleBigExpensePaid: (BigExpense) -> Unit,
     onDeleteBigExpense: (String) -> Unit,
     onSaveContract: (existingId: String?, title: String, kind: ContractKind, cost: Double, billingCycle: BillingCycle, renewalDate: String, notes: String) -> Unit,
     onDeleteContract: (String) -> Unit,
 ) {
-    var tab by remember { mutableIntStateOf(0) } // 0 = Metas, 1 = Grandes despesas, 2 = Seguros & contratos
+    var tab by remember { mutableIntStateOf(0) } // 0 = Metas, 1 = Mensal, 2 = Despesas, 3 = Contratos
     var showTargetsSheet by remember { mutableStateOf(false) }
+    var editingMonthYm by remember { mutableStateOf<String?>(null) }
+    val mapByYm = remember(monthlySavings) {
+        monthlySavings.associateBy { it.yearMonth.ifBlank { it.id } }
+    }
     var showExpenseSheet by remember { mutableStateOf(false) }
     var editingExpense by remember { mutableStateOf<BigExpense?>(null) }
     var showContractSheet by remember { mutableStateOf(false) }
@@ -122,14 +129,14 @@ fun FinancasScreen(
 
         item {
             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                val tabs = listOf("Metas", "Despesas", "Contratos")
+                val tabs = listOf("Metas", "Mensal", "Despesas", "Contratos")
                 tabs.forEachIndexed { index, label ->
                     SegmentedButton(
                         selected = tab == index,
                         onClick = { tab = index },
                         shape = SegmentedButtonDefaults.itemShape(index = index, count = tabs.size),
                     ) {
-                        Text(label, maxLines = 1)
+                        Text(label, maxLines = 1, style = MaterialTheme.typography.labelMedium)
                     }
                 }
             }
@@ -189,6 +196,59 @@ fun FinancasScreen(
             }
 
             1 -> {
+                item {
+                    SectionHeader(
+                        title = "Histórico mensal",
+                        subtitle = "Toca num mês para registar valores reais",
+                    )
+                }
+                item {
+                    MonthlySavingsChartCard(
+                        savings = monthlySavings,
+                        monthlyTarget = targets?.monthlySaving ?: 0.0,
+                    )
+                }
+                items((1..12).toList(), key = { "ms_$it" }) { m ->
+                    val ym = "2027-%02d".format(m)
+                    val entry = mapByYm[ym]
+                    EditorialCard(
+                        onClick = { editingMonthYm = ym },
+                        containerColor = if (entry != null) MaterialTheme.colorScheme.surfaceContainerLowest
+                        else MaterialTheme.colorScheme.surfaceContainerLow,
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = PtFormat.monthName(m),
+                                    style = MaterialTheme.typography.titleSmall,
+                                )
+                                Text(
+                                    text = if (entry != null) {
+                                        "Poupança ${PtFormat.eur(entry.saved)} · Inv. ${PtFormat.eur(entry.invested)}" +
+                                            if (entry.debtPaid > 0) " · Dívida ${PtFormat.eur(entry.debtPaid)}" else ""
+                                    } else {
+                                        "Sem registo — toca para preencher"
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Text(
+                                text = if (entry != null) PtFormat.eur(entry.totalMonthly) else "—",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = if (entry != null) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+
+            2 -> {
                 item {
                     SectionHeader(
                         title = "Grandes despesas",
@@ -270,7 +330,7 @@ fun FinancasScreen(
                 }
             }
 
-            2 -> {
+            3 -> {
                 item {
                     SectionHeader(
                         title = "Seguros e contratos",
@@ -381,6 +441,20 @@ fun FinancasScreen(
             onSave = { title, kind, cost, cycle, renewal, notes ->
                 onSaveContract(editingContract?.id, title, kind, cost, cycle, renewal, notes)
                 showContractSheet = false
+            },
+        )
+    }
+
+    val targetYm = editingMonthYm
+    if (targetYm != null) {
+        val existingEntry = monthlySavings.firstOrNull { it.yearMonth == targetYm || it.id == targetYm }
+        MonthlySavingSheet(
+            yearMonth = targetYm,
+            initial = existingEntry,
+            onDismiss = { editingMonthYm = null },
+            onSave = { saved, invested, debtPaid, notes ->
+                onSaveMonthlySaving(targetYm, saved, invested, debtPaid, notes, existingEntry != null)
+                editingMonthYm = null
             },
         )
     }

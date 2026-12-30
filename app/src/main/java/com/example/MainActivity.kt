@@ -52,7 +52,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -119,10 +122,13 @@ class MainActivity : ComponentActivity() {
         val notificationPrefs = NotificationPreferences(applicationContext)
         ReminderNotificationScheduler.ensureChannel(applicationContext)
         setContent {
-            val themeMode by themePrefs.themeMode.collectAsStateWithLifecycle(initialValue = ThemeMode.SYSTEM)
+            val themeMode by themePrefs.themeMode.collectAsStateWithLifecycle(initialValue = ThemeMode.DARK)
             val notificationSettings by notificationPrefs.settings.collectAsStateWithLifecycle(initialValue = NotificationSettings())
             val scope = rememberCoroutineScope()
-            Nosso2027Theme(themeMode = themeMode) {
+            LaunchedEffect(Unit) {
+                themePrefs.migrateLegacyThemePreference()
+            }
+            Nosso2027Theme(themeMode = ThemeMode.DARK) {
                 MachadosAppRoot(
                     themeMode = themeMode,
                     pinPrefs = pinPrefs,
@@ -165,6 +171,30 @@ private fun MachadosAppRoot(
                 .collectAsStateWithLifecycle(initialValue = null)
             var isPinUnlocked by remember(user.uid) { mutableStateOf(false) }
             var isEditingPin by remember(user.uid) { mutableStateOf(false) }
+            var backgroundedAtMs by remember(user.uid) { mutableStateOf(0L) }
+            val lifecycleOwner = LocalLifecycleOwner.current
+
+            DisposableEffect(lifecycleOwner, user.uid) {
+                val observer = LifecycleEventObserver { _, event ->
+                    when (event) {
+                        Lifecycle.Event.ON_STOP -> {
+                            backgroundedAtMs = System.currentTimeMillis()
+                        }
+                        Lifecycle.Event.ON_START -> {
+                            val elapsed = if (backgroundedAtMs > 0L) {
+                                System.currentTimeMillis() - backgroundedAtMs
+                            } else 0L
+                            if (elapsed >= 5 * 60 * 1000L && pinConfig?.enabled == true) {
+                                isPinUnlocked = false
+                            }
+                            backgroundedAtMs = 0L
+                        }
+                        else -> Unit
+                    }
+                }
+                lifecycleOwner.lifecycle.addObserver(observer)
+                onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+            }
 
             val cfg = pinConfig
             when {
@@ -220,6 +250,10 @@ private fun MachadosAppRoot(
                         },
                         onResetAndSignOut = {
                             scope.launch {
+                                ReminderNotificationScheduler.cancelAllPendingForSignOut(
+                                    context.applicationContext,
+                                    notificationPrefs,
+                                )
                                 pinPrefs.clearForUser(user.uid)
                                 signOutUser(credentialManager, scope)
                             }
@@ -282,7 +316,13 @@ private fun AuthenticatedSessionHost(
     val familyNotice by familyViewModel.notice.collectAsStateWithLifecycle()
 
     val doSignOut: () -> Unit = {
-        signOutUser(credentialManager, scope)
+        scope.launch {
+            ReminderNotificationScheduler.cancelAllPendingForSignOut(
+                context.applicationContext,
+                notificationPrefs,
+            )
+            signOutUser(credentialManager, scope)
+        }
     }
 
     when (val state = sessionState) {
@@ -390,6 +430,10 @@ private fun PlannerWorkspace(
     val shopping by vm.shopping.collectAsStateWithLifecycle()
     val homeTasks by vm.homeTasks.collectAsStateWithLifecycle()
     val coupleDates by vm.coupleDates.collectAsStateWithLifecycle()
+    val monthlySavings by vm.monthlySavings.collectAsStateWithLifecycle()
+    val familyRecipes by vm.familyRecipes.collectAsStateWithLifecycle()
+    val importantRecords by vm.importantRecords.collectAsStateWithLifecycle()
+    val maintenanceItems by vm.maintenanceItems.collectAsStateWithLifecycle()
     val reviews by vm.reviews.collectAsStateWithLifecycle()
     val suggestions by vm.suggestionTemplates.collectAsStateWithLifecycle()
     val msg by vm.message.collectAsStateWithLifecycle()
@@ -404,11 +448,15 @@ private fun PlannerWorkspace(
         notificationSettings.notifyRenewals,
         notificationSettings.notifyMonthlyReview,
         notificationSettings.notifyCoupleDates,
+        notificationSettings.notifyDocuments,
+        notificationSettings.notifyMaintenance,
         goals,
         reminders,
         contracts,
         babyAppointments,
         coupleDates,
+        importantRecords,
+        maintenanceItems,
     ) {
         ReminderNotificationScheduler.syncScheduledReminders(
             context = context.applicationContext,
@@ -419,6 +467,8 @@ private fun PlannerWorkspace(
             contracts = contracts,
             babyAppointments = babyAppointments,
             coupleDates = coupleDates,
+            importantRecords = importantRecords,
+            maintenanceItems = maintenanceItems,
         )
     }
 
@@ -514,6 +564,8 @@ private fun PlannerWorkspace(
                     contracts = contracts,
                     babyAppointments = babyAppointments,
                     coupleDates = coupleDates,
+                    importantRecords = importantRecords,
+                    maintenanceItems = maintenanceItems,
                     onToggleReminder = vm::toggleReminder,
                     onDeleteReminder = vm::deleteReminder,
                     onAddReminder = vm::addReminder,
@@ -536,9 +588,11 @@ private fun PlannerWorkspace(
                 )
                 2 -> FinancasScreen(
                     targets = targets,
+                    monthlySavings = monthlySavings,
                     bigExpenses = bigExpenses,
                     contracts = contracts,
                     onSaveTargets = vm::saveFinanceTargets,
+                    onSaveMonthlySaving = vm::saveMonthlySaving,
                     onSaveBigExpense = vm::saveBigExpense,
                     onToggleBigExpensePaid = vm::toggleBigExpensePaid,
                     onDeleteBigExpense = vm::deleteBigExpense,
@@ -571,9 +625,12 @@ private fun PlannerWorkspace(
                     currentUserId = currentUserId,
                     activeInvites = activeInvites,
                     meals = meals,
+                    recipes = familyRecipes,
                     shopping = shopping,
                     homeTasks = homeTasks,
                     coupleDates = coupleDates,
+                    importantRecords = importantRecords,
+                    maintenanceItems = maintenanceItems,
                     reviews = reviews,
                     themeMode = themeMode,
                     pinConfig = pinConfig,
@@ -581,6 +638,9 @@ private fun PlannerWorkspace(
                     initialSubpage = maisInitialSubpage,
                     onSubpageConsumed = { maisInitialSubpage = MaisSubpage.MENU },
                     onSaveMealDay = vm::saveMealDay,
+                    onSaveRecipe = vm::saveFamilyRecipe,
+                    onDeleteRecipe = vm::deleteFamilyRecipe,
+                    onSendRecipeIngredientsToShopping = vm::addRecipeIngredientsToShopping,
                     onAddShoppingItem = vm::addShoppingItem,
                     onToggleShoppingItem = vm::toggleShoppingItem,
                     onDeleteShoppingItem = vm::deleteShoppingItem,
@@ -591,6 +651,11 @@ private fun PlannerWorkspace(
                     onDeleteHomeTask = vm::deleteHomeTask,
                     onSaveCoupleDate = vm::saveCoupleDate,
                     onDeleteCoupleDate = vm::deleteCoupleDate,
+                    onSaveImportantRecord = vm::saveImportantRecord,
+                    onDeleteImportantRecord = vm::deleteImportantRecord,
+                    onSaveMaintenanceItem = vm::saveMaintenanceItem,
+                    onToggleMaintenanceItem = vm::toggleMaintenanceItem,
+                    onDeleteMaintenanceItem = vm::deleteMaintenanceItem,
                     onSaveMonthlyReview = vm::saveMonthlyReview,
                     onGenerateInvite = onGenerateInvite,
                     onRevokeInvite = onRevokeInvite,
@@ -616,18 +681,31 @@ private fun PlannerWorkspace(
                         val ok = ExportHelper.shareCsvExport(
                             context, family.name, goals, reminders, bigExpenses,
                             contracts, babyAppointments, babyMemories, babyExpenses, reviews,
-                            homeTasks, coupleDates,
+                            homeTasks, coupleDates, monthlySavings, importantRecords, maintenanceItems,
                         )
                         if (!ok) showToast("Não foi possível exportar o ficheiro CSV.")
                     },
                     onExportIcs = {
                         val count = ExportHelper.shareIcsCalendar(
-                            context, family.name, goals, reminders, contracts, babyAppointments, coupleDates,
+                            context, family.name, goals, reminders, contracts,
+                            babyAppointments, coupleDates, importantRecords, maintenanceItems,
                         )
                         when {
                             count == 0 -> showToast("Ainda não tens datas registadas para exportar.")
                             count < 0 -> showToast("Não foi possível criar o ficheiro .ics.")
                         }
+                    },
+                    onExportPdf = {
+                        val ok = ExportHelper.sharePdfRetrospective(
+                            context = context,
+                            familyName = family.name,
+                            babyName = family.babyName,
+                            goals = goals,
+                            monthlySavings = monthlySavings,
+                            babyMemories = babyMemories,
+                            reviews = reviews,
+                        )
+                        if (!ok) showToast("Não foi possível gerar o PDF.")
                     },
                     onShowMessage = showToast,
                     onSignOut = onSignOut,

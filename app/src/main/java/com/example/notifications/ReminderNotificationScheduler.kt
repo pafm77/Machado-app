@@ -20,6 +20,9 @@ import com.example.data.ContractItem
 import com.example.data.CoupleDate
 import com.example.data.Goal
 import com.example.data.GoalStatus
+import com.example.data.ImportantRecord
+import com.example.data.ImportantRecordKind
+import com.example.data.MaintenanceItem
 import com.example.data.NotificationPreferences
 import com.example.data.NotificationSettings
 import com.example.data.PtFormat
@@ -99,12 +102,23 @@ object ReminderNotificationScheduler {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
+        val publicNotification = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_stat_notification)
+            .setColor(0xFF1E1E1E.toInt())
+            .setContentTitle("Machado's Family")
+            .setContentText("Tens um lembrete pendente.")
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .build()
+
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_notification)
+            .setColor(0xFF1E1E1E.toInt())
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(publicNotification)
             .setAutoCancel(true)
             .setContentIntent(contentPendingIntent)
             .build()
@@ -117,6 +131,20 @@ object ReminderNotificationScheduler {
         }
     }
 
+    /**
+     * Cancels all scheduled alarms, clears cached alarm payloads, and dismisses active notifications
+     * so no private data from the previous session leaks after sign-out or account switch.
+     */
+    suspend fun cancelAllPendingForSignOut(context: Context, prefs: NotificationPreferences) {
+        cancelExistingAlarms(context, prefs.getActiveRequestCodes())
+        prefs.saveScheduledState(emptyList())
+        try {
+            NotificationManagerCompat.from(context).cancelAll()
+        } catch (_: SecurityException) {
+            // No notification permission granted; nothing to dismiss.
+        }
+    }
+
     suspend fun syncScheduledReminders(
         context: Context,
         prefs: NotificationPreferences,
@@ -126,6 +154,8 @@ object ReminderNotificationScheduler {
         contracts: List<ContractItem>,
         babyAppointments: List<BabyAppointment>,
         coupleDates: List<CoupleDate>,
+        importantRecords: List<ImportantRecord> = emptyList(),
+        maintenanceItems: List<MaintenanceItem> = emptyList(),
     ): Int {
         ensureChannel(context)
         cancelExistingAlarms(context, prefs.getActiveRequestCodes())
@@ -247,6 +277,46 @@ object ReminderNotificationScheduler {
                     daysOffset = 0,
                     title = "Hoje (${d.dateKind.label}): ${d.title}",
                     body = extra.ifBlank { "Agenda Machado's Family." },
+                )
+            }
+        }
+
+        if (settings.notifyDocuments) {
+            importantRecords.filter {
+                it.recordKind == ImportantRecordKind.DOCUMENTO && it.expiryDate.isNotBlank()
+            }.forEach { doc ->
+                addCandidate(
+                    dedupKey = "doc_30d|${doc.id}|${doc.expiryDate}",
+                    isoDate = doc.expiryDate,
+                    daysOffset = -30,
+                    title = "Documento expira em 30 dias: ${doc.title}",
+                    body = doc.notes.ifBlank { "Boa altura para agendar renovação." },
+                )
+                addCandidate(
+                    dedupKey = "doc_7d|${doc.id}|${doc.expiryDate}",
+                    isoDate = doc.expiryDate,
+                    daysOffset = -7,
+                    title = "Documento expira em 7 dias: ${doc.title}",
+                    body = "Validade: ${PtFormat.formatIsoToPt(doc.expiryDate)}.",
+                )
+            }
+        }
+
+        if (settings.notifyMaintenance) {
+            maintenanceItems.filter { !it.completed && it.dueDate.isNotBlank() }.forEach { m ->
+                addCandidate(
+                    dedupKey = "mnt_7d|${m.id}|${m.dueDate}",
+                    isoDate = m.dueDate,
+                    daysOffset = -7,
+                    title = "Manutenção em 7 dias: ${m.title}",
+                    body = "${m.maintenanceKind.label}" + if (m.estimatedCost > 0) " · Estimado: ${PtFormat.eur(m.estimatedCost)}" else "",
+                )
+                addCandidate(
+                    dedupKey = "mnt_0d|${m.id}|${m.dueDate}",
+                    isoDate = m.dueDate,
+                    daysOffset = 0,
+                    title = "Prazo manutenção hoje: ${m.title}",
+                    body = m.notes.ifBlank { "Categoria: ${m.maintenanceKind.label}." },
                 )
             }
         }

@@ -15,13 +15,19 @@ import com.example.data.ContractItem
 import com.example.data.ContractKind
 import com.example.data.CoupleDate
 import com.example.data.CoupleDateKind
+import com.example.data.FamilyRecipe
 import com.example.data.FinanceTargets
 import com.example.data.Goal
 import com.example.data.GoalArea
 import com.example.data.GoalStatus
 import com.example.data.HomeTask
+import com.example.data.ImportantRecord
+import com.example.data.ImportantRecordKind
+import com.example.data.MaintenanceItem
+import com.example.data.MaintenanceKind
 import com.example.data.MealDay
 import com.example.data.MonthlyReview
+import com.example.data.MonthlySaving
 import com.example.data.OwnerRole
 import com.example.data.PlannerRepository
 import com.example.data.Reminder
@@ -87,6 +93,14 @@ class PlannerViewModel(
     val babyProfile: StateFlow<BabyProfile?> = repository.observeBabyProfile(familyId).toSafeState(null)
     val babyChecklist: StateFlow<List<BabyChecklistItem>> =
         repository.observeBabyChecklist(familyId).toSafeState(emptyList())
+    val monthlySavings: StateFlow<List<MonthlySaving>> =
+        repository.observeMonthlySavings(familyId).toSafeState(emptyList())
+    val familyRecipes: StateFlow<List<FamilyRecipe>> =
+        repository.observeFamilyRecipes(familyId).toSafeState(emptyList())
+    val importantRecords: StateFlow<List<ImportantRecord>> =
+        repository.observeImportantRecords(familyId).toSafeState(emptyList())
+    val maintenanceItems: StateFlow<List<MaintenanceItem>> =
+        repository.observeMaintenanceItems(familyId).toSafeState(emptyList())
 
     private fun runMutation(successMessage: String? = null, block: suspend () -> Result<Unit>) {
         viewModelScope.launch {
@@ -338,5 +352,75 @@ class PlannerViewModel(
 
     fun deleteBabyChecklistItem(id: String) = runMutation {
         repository.deleteBabyChecklistItem(familyId, id)
+    }
+
+    // Monthly savings
+    fun saveMonthlySaving(
+        yearMonth: String,
+        saved: Double,
+        invested: Double,
+        debtPaid: Double,
+        notes: String,
+        exists: Boolean,
+    ) = runMutation("Poupança mensal guardada.") {
+        repository.saveMonthlySaving(familyId, yearMonth, saved, invested, debtPaid, notes, exists)
+    }
+
+    // Family recipes
+    fun saveFamilyRecipe(
+        existingId: String?,
+        title: String,
+        freezable: Boolean,
+        ingredients: List<String>,
+        notes: String,
+    ) = runMutation("Receita guardada.") {
+        repository.saveFamilyRecipe(familyId, existingId, title, freezable, ingredients, notes)
+    }
+
+    fun deleteFamilyRecipe(id: String) = runMutation("Receita removida.") {
+        repository.deleteFamilyRecipe(familyId, id)
+    }
+
+    fun addRecipeIngredientsToShopping(ingredients: List<String>) =
+        runMutation("Ingredientes enviados para a lista de compras.") {
+            repository.addRecipeIngredientsToShopping(familyId, ingredients)
+        }
+
+    // Important records (contacts & documents)
+    fun saveImportantRecord(
+        existingId: String?,
+        title: String,
+        kind: ImportantRecordKind,
+        phone: String,
+        reference: String,
+        expiryDate: String,
+        notes: String,
+    ) = runMutation("Registo guardado.") {
+        repository.saveImportantRecord(familyId, existingId, title, kind, phone, reference, expiryDate, notes)
+    }
+
+    fun deleteImportantRecord(id: String) = runMutation("Registo removido.") {
+        repository.deleteImportantRecord(familyId, id)
+    }
+
+    // Maintenance items (car & home)
+    fun saveMaintenanceItem(
+        existingId: String?,
+        title: String,
+        kind: MaintenanceKind,
+        dueDate: String,
+        estimatedCost: Double,
+        completed: Boolean,
+        notes: String,
+    ) = runMutation("Manutenção guardada.") {
+        repository.saveMaintenanceItem(familyId, existingId, title, kind, dueDate, estimatedCost, completed, notes)
+    }
+
+    fun toggleMaintenanceItem(item: MaintenanceItem) = runMutation {
+        repository.toggleMaintenanceItem(familyId, item)
+    }
+
+    fun deleteMaintenanceItem(id: String) = runMutation("Manutenção removida.") {
+        repository.deleteMaintenanceItem(familyId, id)
     }
 }

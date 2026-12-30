@@ -8,19 +8,29 @@ import com.example.ui.theme.ThemeMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
+// Preserves the existing DataStore file name and key so no user data or preferences are lost.
 private val Context.settingsDataStore by preferencesDataStore(name = "lume_preferences")
 
 class ThemePreferences(private val context: Context) {
     private val themeKey = stringPreferencesKey("theme_mode")
 
-    val themeMode: Flow<ThemeMode> = context.settingsDataStore.data.map { prefs ->
-        val raw = prefs[themeKey]
-        ThemeMode.entries.firstOrNull { it.name == raw } ?: ThemeMode.SYSTEM
+    // Always emits ThemeMode.DARK (Monochrome Dark is mandatory and permanent).
+    val themeMode: Flow<ThemeMode> = context.settingsDataStore.data.map { ThemeMode.DARK }
+
+    /**
+     * Converts any legacy SYSTEM/LIGHT preference to DARK without touching any other stored data.
+     */
+    suspend fun migrateLegacyThemePreference() {
+        context.settingsDataStore.edit { prefs ->
+            if (prefs[themeKey] != ThemeMode.DARK.name) {
+                prefs[themeKey] = ThemeMode.DARK.name
+            }
+        }
     }
 
-    suspend fun setThemeMode(mode: ThemeMode) {
+    suspend fun setThemeMode(@Suppress("UNUSED_PARAMETER") mode: ThemeMode) {
         context.settingsDataStore.edit { prefs ->
-            prefs[themeKey] = mode.name
+            prefs[themeKey] = ThemeMode.DARK.name
         }
     }
 }

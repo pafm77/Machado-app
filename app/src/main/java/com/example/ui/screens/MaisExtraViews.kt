@@ -737,6 +737,16 @@ internal fun NotificationSettingsCard(
                         label = { Text("Agenda") },
                     )
                     FilterChip(
+                        selected = settings.notifyDocuments,
+                        onClick = { onUpdateSettings { it.copy(notifyDocuments = !it.notifyDocuments) } },
+                        label = { Text("Documentos") },
+                    )
+                    FilterChip(
+                        selected = settings.notifyMaintenance,
+                        onClick = { onUpdateSettings { it.copy(notifyMaintenance = !it.notifyMaintenance) } },
+                        label = { Text("Manutenção") },
+                    )
+                    FilterChip(
                         selected = settings.notifyMonthlyReview,
                         onClick = { onUpdateSettings { it.copy(notifyMonthlyReview = !it.notifyMonthlyReview) } },
                         label = { Text("Revisão mensal") },
@@ -754,6 +764,12 @@ internal fun NotificationSettingsCard(
             ) {
                 Text("Testar notificação")
             }
+
+            Text(
+                text = "O conteúdo sensível fica oculto no ecrã bloqueado. A hora exata de entrega pode variar ligeiramente consoante a gestão de bateria do Android. As notificações pendentes são canceladas ao terminar sessão.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

@@ -437,3 +437,126 @@ test("Both members can CRUD home_tasks, couple_dates, baby_profile, and baby_che
   await assertFails(charlieDb.collection("families").doc(FAM_ID).collection("baby_checklist").get());
 });
 
+test("Both members can CRUD monthly_savings, family_recipes, important_records, and maintenance_items; outsiders cannot", async () => {
+  await seedCoupleFamily();
+  const aliceDb = testEnv.authenticatedContext(ALICE).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB).firestore();
+  const charlieDb = testEnv.authenticatedContext(CHARLIE).firestore();
+  const t0 = new Date(Date.now() - 5000);
+  const t1 = new Date(Date.now() - 1000);
+
+  // Monthly saving create & partner update
+  await assertSucceeds(
+    aliceDb.collection("families").doc(FAM_ID).collection("monthly_savings").doc("2027-01").set({
+      yearMonth: "2027-01",
+      saved: 450,
+      invested: 150,
+      debtPaid: 100,
+      notes: "Bom arranque",
+      createdByUid: ALICE,
+      createdAt: t0,
+      updatedAt: t0,
+    })
+  );
+  await assertSucceeds(
+    bobDb.collection("families").doc(FAM_ID).collection("monthly_savings").doc("2027-01").update({
+      saved: 500,
+      updatedAt: t1,
+    })
+  );
+
+  // Mismatched yearMonth doc ID rejected
+  await assertFails(
+    aliceDb.collection("families").doc(FAM_ID).collection("monthly_savings").doc("2027-02").set({
+      yearMonth: "2027-03",
+      saved: 100,
+      invested: 0,
+      debtPaid: 0,
+      createdByUid: ALICE,
+      createdAt: t0,
+      updatedAt: t0,
+    })
+  );
+
+  // Family recipe create & partner update
+  await assertSucceeds(
+    bobDb.collection("families").doc(FAM_ID).collection("family_recipes").doc("rec_1").set({
+      title: "Sopa de legumes",
+      freezable: true,
+      ingredients: ["Curgete", "Cenoura", "Cebola", "Azeite"],
+      notes: "Dá para 4 doses",
+      createdByUid: BOB,
+      createdAt: t0,
+      updatedAt: t0,
+    })
+  );
+  await assertSucceeds(
+    aliceDb.collection("families").doc(FAM_ID).collection("family_recipes").doc("rec_1").update({
+      notes: "Congelar em frascos",
+      updatedAt: t1,
+    })
+  );
+
+  // Important record (contact & document)
+  await assertSucceeds(
+    aliceDb.collection("families").doc(FAM_ID).collection("important_records").doc("doc_1").set({
+      title: "Cartão de Cidadão da bebé",
+      kind: "DOCUMENTO",
+      reference: "Renovar antes das férias",
+      expiryDate: "2027-09-15",
+      notes: "Marcar no balcão",
+      createdByUid: ALICE,
+      createdAt: t0,
+      updatedAt: t0,
+    })
+  );
+  await assertFails(
+    aliceDb.collection("families").doc(FAM_ID).collection("important_records").doc("bad_kind").set({
+      title: "Invalid",
+      kind: "PASSWORD",
+      createdByUid: ALICE,
+      createdAt: t0,
+      updatedAt: t0,
+    })
+  );
+
+  // Maintenance item
+  await assertSucceeds(
+    bobDb.collection("families").doc(FAM_ID).collection("maintenance_items").doc("mnt_1").set({
+      title: "Inspeção periódica do carro",
+      kind: "CARRO",
+      dueDate: "2027-06-20",
+      estimatedCost: 36.5,
+      completed: false,
+      notes: "Levar triângulo e colete",
+      createdByUid: BOB,
+      createdAt: t0,
+      updatedAt: t0,
+    })
+  );
+  await assertSucceeds(
+    aliceDb.collection("families").doc(FAM_ID).collection("maintenance_items").doc("mnt_1").update({
+      completed: true,
+      updatedAt: t1,
+    })
+  );
+  await assertFails(
+    aliceDb.collection("families").doc(FAM_ID).collection("maintenance_items").doc("bad_mnt").set({
+      title: "Invalid",
+      kind: "GARDEN",
+      estimatedCost: 0,
+      completed: false,
+      createdByUid: ALICE,
+      createdAt: t0,
+      updatedAt: t0,
+    })
+  );
+
+  // Outsider blocked on all 4 new subcollections
+  await assertFails(charlieDb.collection("families").doc(FAM_ID).collection("monthly_savings").get());
+  await assertFails(charlieDb.collection("families").doc(FAM_ID).collection("family_recipes").get());
+  await assertFails(charlieDb.collection("families").doc(FAM_ID).collection("important_records").get());
+  await assertFails(charlieDb.collection("families").doc(FAM_ID).collection("maintenance_items").get());
+});
+
+

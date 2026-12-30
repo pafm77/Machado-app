@@ -19,6 +19,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Badge
+import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChildCare
 import androidx.compose.material.icons.rounded.Description
@@ -56,6 +58,9 @@ import com.example.data.CoupleDate
 import com.example.data.Family
 import com.example.data.Goal
 import com.example.data.GoalStatus
+import com.example.data.ImportantRecord
+import com.example.data.ImportantRecordKind
+import com.example.data.MaintenanceItem
 import com.example.data.OwnerRole
 import com.example.data.PtFormat
 import com.example.data.Reminder
@@ -77,6 +82,8 @@ fun HojeScreen(
     contracts: List<ContractItem>,
     babyAppointments: List<BabyAppointment>,
     coupleDates: List<CoupleDate>,
+    importantRecords: List<ImportantRecord> = emptyList(),
+    maintenanceItems: List<MaintenanceItem> = emptyList(),
     onToggleReminder: (Reminder) -> Unit,
     onDeleteReminder: (String) -> Unit,
     onAddReminder: (title: String, dueDate: String, owner: OwnerRole) -> Unit,
@@ -118,6 +125,14 @@ fun HojeScreen(
     }
     val upcomingCoupleDates = remember(coupleDates) {
         coupleDates.sortedBy { it.date.ifBlank { "9999-12-31" } }.take(3)
+    }
+    val upcomingDocs = remember(importantRecords) {
+        importantRecords.filter { it.recordKind == ImportantRecordKind.DOCUMENTO && it.expiryDate.isNotBlank() }
+            .sortedBy { it.expiryDate }.take(2)
+    }
+    val upcomingMaintenance = remember(maintenanceItems) {
+        maintenanceItems.filter { !it.completed && it.dueDate.isNotBlank() }
+            .sortedBy { it.dueDate }.take(2)
     }
 
     LazyColumn(
@@ -463,12 +478,12 @@ fun HojeScreen(
             }
         }
 
-        // Agenda próxima (bebé + renovações + agenda do casal)
-        if (upcomingBaby.isNotEmpty() || upcomingRenewals.isNotEmpty() || upcomingCoupleDates.isNotEmpty()) {
+        // Agenda próxima (bebé + renovações + agenda do casal + docs + manutenção)
+        if (upcomingBaby.isNotEmpty() || upcomingRenewals.isNotEmpty() || upcomingCoupleDates.isNotEmpty() || upcomingDocs.isNotEmpty() || upcomingMaintenance.isNotEmpty()) {
             item {
                 SectionHeader(
                     title = "No horizonte",
-                    subtitle = "Consultas, agenda do casal e renovações registadas",
+                    subtitle = "Consultas, agenda, renovações, validades e manutenção",
                 )
             }
             items(upcomingCoupleDates, key = { "up_d_${it.id}" }) { item ->
@@ -513,6 +528,55 @@ fun HojeScreen(
                                 text = appt.appointmentKind.label + if (appt.date.isNotBlank()) " · ${PtFormat.formatIsoToPt(appt.date)}" else "",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+            items(upcomingDocs, key = { "up_doc_${it.id}" }) { doc ->
+                EditorialCard(containerColor = MaterialTheme.colorScheme.surfaceContainerLow, border = null) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Rounded.Badge,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(22.dp),
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(doc.title, style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                text = "Validade: ${PtFormat.formatIsoToPt(doc.expiryDate)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+            items(upcomingMaintenance, key = { "up_mnt_${it.id}" }) { m ->
+                EditorialCard(containerColor = MaterialTheme.colorScheme.surfaceContainerLow, border = null) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Rounded.Build,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.tertiary,
+                            modifier = Modifier.size(22.dp),
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(m.title, style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                text = "${m.maintenanceKind.label} · Prazo ${PtFormat.formatIsoToPt(m.dueDate)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        if (m.estimatedCost > 0) {
+                            Text(
+                                text = PtFormat.eur(m.estimatedCost),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onBackground,
                             )
                         }
                     }

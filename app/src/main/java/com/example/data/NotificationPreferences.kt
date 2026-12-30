@@ -22,6 +22,8 @@ data class NotificationSettings(
     val notifyRenewals: Boolean = true,
     val notifyMonthlyReview: Boolean = true,
     val notifyCoupleDates: Boolean = true,
+    val notifyDocuments: Boolean = true,
+    val notifyMaintenance: Boolean = true,
     val scheduledCount: Int = 0,
 ) {
     val formattedTime: String
@@ -47,6 +49,8 @@ class NotificationPreferences(private val context: Context) {
         val KEY_RENEWALS = booleanPreferencesKey("notify_renewals")
         val KEY_MONTHLY = booleanPreferencesKey("notify_monthly")
         val KEY_COUPLE = booleanPreferencesKey("notify_couple")
+        val KEY_DOCUMENTS = booleanPreferencesKey("notify_documents")
+        val KEY_MAINTENANCE = booleanPreferencesKey("notify_maintenance")
         val KEY_SCHEDULED_COUNT = intPreferencesKey("scheduled_count")
         val KEY_SENT_KEYS = stringSetPreferencesKey("sent_dedup_keys")
         val KEY_ACTIVE_REQ_CODES = stringSetPreferencesKey("active_req_codes")
@@ -65,6 +69,8 @@ class NotificationPreferences(private val context: Context) {
             notifyRenewals = prefs[KEY_RENEWALS] ?: true,
             notifyMonthlyReview = prefs[KEY_MONTHLY] ?: true,
             notifyCoupleDates = prefs[KEY_COUPLE] ?: true,
+            notifyDocuments = prefs[KEY_DOCUMENTS] ?: true,
+            notifyMaintenance = prefs[KEY_MAINTENANCE] ?: true,
             scheduledCount = prefs[KEY_SCHEDULED_COUNT] ?: 0,
         )
     }
@@ -82,6 +88,8 @@ class NotificationPreferences(private val context: Context) {
                 notifyRenewals = prefs[KEY_RENEWALS] ?: true,
                 notifyMonthlyReview = prefs[KEY_MONTHLY] ?: true,
                 notifyCoupleDates = prefs[KEY_COUPLE] ?: true,
+                notifyDocuments = prefs[KEY_DOCUMENTS] ?: true,
+                notifyMaintenance = prefs[KEY_MAINTENANCE] ?: true,
                 scheduledCount = prefs[KEY_SCHEDULED_COUNT] ?: 0,
             )
             val next = transform(current)
@@ -93,6 +101,8 @@ class NotificationPreferences(private val context: Context) {
             prefs[KEY_RENEWALS] = next.notifyRenewals
             prefs[KEY_MONTHLY] = next.notifyMonthlyReview
             prefs[KEY_COUPLE] = next.notifyCoupleDates
+            prefs[KEY_DOCUMENTS] = next.notifyDocuments
+            prefs[KEY_MAINTENANCE] = next.notifyMaintenance
         }
     }
 

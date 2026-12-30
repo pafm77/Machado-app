@@ -21,15 +21,20 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.rounded.Badge
+import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.EventAvailable
 import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.MenuBook
+import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.RestaurantMenu
 import androidx.compose.material.icons.rounded.Settings
@@ -63,8 +68,13 @@ import androidx.compose.ui.unit.dp
 import com.example.data.CoupleDate
 import com.example.data.CoupleDateKind
 import com.example.data.Family
+import com.example.data.FamilyRecipe
 import com.example.data.HomeTask
+import com.example.data.ImportantRecord
+import com.example.data.ImportantRecordKind
 import com.example.data.InviteCode
+import com.example.data.MaintenanceItem
+import com.example.data.MaintenanceKind
 import com.example.data.MealDay
 import com.example.data.MonthlyReview
 import com.example.data.NotificationSettings
@@ -80,7 +90,7 @@ import com.example.ui.components.SectionHeader
 import com.example.ui.theme.ThemeMode
 
 enum class MaisSubpage {
-    MENU, MEALS, SHOPPING, HOME_TASKS, COUPLE_DATES, REVIEW, SETTINGS
+    MENU, MEALS, RECIPES, SHOPPING, HOME_TASKS, COUPLE_DATES, RECORDS, MAINTENANCE, REVIEW, SETTINGS
 }
 
 @Composable
@@ -89,9 +99,12 @@ fun MaisScreen(
     currentUserId: String,
     activeInvites: List<InviteCode>,
     meals: List<MealDay>,
+    recipes: List<FamilyRecipe>,
     shopping: List<ShoppingItem>,
     homeTasks: List<HomeTask>,
     coupleDates: List<CoupleDate>,
+    importantRecords: List<ImportantRecord>,
+    maintenanceItems: List<MaintenanceItem>,
     reviews: List<MonthlyReview>,
     themeMode: ThemeMode,
     pinConfig: PinLockConfig,
@@ -99,6 +112,9 @@ fun MaisScreen(
     initialSubpage: MaisSubpage = MaisSubpage.MENU,
     onSubpageConsumed: () -> Unit = {},
     onSaveMealDay: (dayKey: String, dayIndex: Int, lunch: String, dinner: String, exists: Boolean) -> Unit,
+    onSaveRecipe: (existingId: String?, title: String, freezable: Boolean, ingredients: List<String>, notes: String) -> Unit,
+    onDeleteRecipe: (String) -> Unit,
+    onSendRecipeIngredientsToShopping: (List<String>) -> Unit,
     onAddShoppingItem: (name: String, quantity: String) -> Unit,
     onToggleShoppingItem: (ShoppingItem) -> Unit,
     onDeleteShoppingItem: (String) -> Unit,
@@ -109,6 +125,11 @@ fun MaisScreen(
     onDeleteHomeTask: (String) -> Unit,
     onSaveCoupleDate: (existingId: String?, title: String, kind: CoupleDateKind, date: String, who: String, notes: String) -> Unit,
     onDeleteCoupleDate: (String) -> Unit,
+    onSaveImportantRecord: (existingId: String?, title: String, kind: ImportantRecordKind, phone: String, reference: String, expiryDate: String, notes: String) -> Unit,
+    onDeleteImportantRecord: (String) -> Unit,
+    onSaveMaintenanceItem: (existingId: String?, title: String, kind: MaintenanceKind, dueDate: String, estimatedCost: Double, completed: Boolean, notes: String) -> Unit,
+    onToggleMaintenanceItem: (MaintenanceItem) -> Unit,
+    onDeleteMaintenanceItem: (String) -> Unit,
     onSaveMonthlyReview: (yearMonth: String, wentWell: String, toAdjust: String, exists: Boolean) -> Unit,
     onGenerateInvite: () -> Unit,
     onRevokeInvite: (String) -> Unit,
@@ -121,6 +142,7 @@ fun MaisScreen(
     onTestNotification: () -> Unit,
     onExportCsv: () -> Unit,
     onExportIcs: () -> Unit,
+    onExportPdf: () -> Unit,
     onShowMessage: (String) -> Unit,
     onSignOut: () -> Unit,
 ) {
@@ -136,17 +158,34 @@ fun MaisScreen(
     when (subpage) {
         MaisSubpage.MENU -> MaisMenuView(
             family = family,
+            recipesCount = recipes.size,
             shoppingCount = shopping.count { !it.checked },
             pendingHomeTasksCount = homeTasks.count { !it.done },
             coupleDatesCount = coupleDates.size,
+            recordsCount = importantRecords.size,
+            pendingMaintenanceCount = maintenanceItems.count { !it.completed },
             onOpen = { subpage = it },
             onExportCsv = onExportCsv,
             onExportIcs = onExportIcs,
+            onExportPdf = onExportPdf,
         )
         MaisSubpage.MEALS -> MealsView(
             meals = meals,
             onBack = { subpage = MaisSubpage.MENU },
             onSaveMealDay = onSaveMealDay,
+        )
+        MaisSubpage.RECIPES -> RecipesView(
+            recipes = recipes,
+            meals = meals,
+            onBack = { subpage = MaisSubpage.MENU },
+            onSaveRecipe = onSaveRecipe,
+            onDeleteRecipe = onDeleteRecipe,
+            onSendIngredientsToShopping = onSendRecipeIngredientsToShopping,
+            onApplyRecipeToMealPlan = { dayKey, dayIndex, isLunch, title, existing ->
+                val lunch = if (isLunch) title else existing?.lunch.orEmpty()
+                val dinner = if (!isLunch) title else existing?.dinner.orEmpty()
+                onSaveMealDay(dayKey, dayIndex, lunch, dinner, existing != null)
+            },
         )
         MaisSubpage.SHOPPING -> ShoppingView(
             items = shopping,
@@ -169,6 +208,19 @@ fun MaisScreen(
             onBack = { subpage = MaisSubpage.MENU },
             onSaveDate = onSaveCoupleDate,
             onDeleteDate = onDeleteCoupleDate,
+        )
+        MaisSubpage.RECORDS -> ImportantRecordsView(
+            records = importantRecords,
+            onBack = { subpage = MaisSubpage.MENU },
+            onSaveRecord = onSaveImportantRecord,
+            onDeleteRecord = onDeleteImportantRecord,
+        )
+        MaisSubpage.MAINTENANCE -> MaintenanceView(
+            items = maintenanceItems,
+            onBack = { subpage = MaisSubpage.MENU },
+            onSaveItem = onSaveMaintenanceItem,
+            onToggleItem = onToggleMaintenanceItem,
+            onDeleteItem = onDeleteMaintenanceItem,
         )
         MaisSubpage.REVIEW -> MonthlyReviewView(
             reviews = reviews,
@@ -223,12 +275,16 @@ internal fun SubpageHeader(title: String, subtitle: String? = null, onBack: () -
 @Composable
 private fun MaisMenuView(
     family: Family,
+    recipesCount: Int,
     shoppingCount: Int,
     pendingHomeTasksCount: Int,
     coupleDatesCount: Int,
+    recordsCount: Int,
+    pendingMaintenanceCount: Int,
     onOpen: (MaisSubpage) -> Unit,
     onExportCsv: () -> Unit,
     onExportIcs: () -> Unit,
+    onExportPdf: () -> Unit,
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -239,7 +295,7 @@ private fun MaisMenuView(
             Column(modifier = Modifier.padding(bottom = 6.dp)) {
                 Text("Mais", style = MaterialTheme.typography.displayMedium)
                 Text(
-                    "Rotina semanal, agenda e definições de ${family.name}",
+                    "Rotina semanal, dossier e definições de ${family.name}",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -252,6 +308,14 @@ private fun MaisMenuView(
                 title = "Refeições da semana",
                 subtitle = "Almoços e jantares de segunda a domingo",
                 onClick = { onOpen(MaisSubpage.MEALS) },
+            )
+        }
+        item {
+            MenuRowCard(
+                icon = Icons.Rounded.MenuBook,
+                title = "Receitas favoritas",
+                subtitle = if (recipesCount == 0) "Ligadas à lista de compras" else "$recipesCount receitas guardadas",
+                onClick = { onOpen(MaisSubpage.RECIPES) },
             )
         }
         item {
@@ -280,6 +344,22 @@ private fun MaisMenuView(
         }
         item {
             MenuRowCard(
+                icon = Icons.Rounded.Badge,
+                title = "Contactos e documentos",
+                subtitle = if (recordsCount == 0) "Pediatra, emergência e validades" else "$recordsCount registos guardados",
+                onClick = { onOpen(MaisSubpage.RECORDS) },
+            )
+        }
+        item {
+            MenuRowCard(
+                icon = Icons.Rounded.Build,
+                title = "Manutenção carro e casa",
+                subtitle = if (pendingMaintenanceCount == 0) "IUC, inspeção, revisões e caldeira" else "$pendingMaintenanceCount por tratar",
+                onClick = { onOpen(MaisSubpage.MAINTENANCE) },
+            )
+        }
+        item {
+            MenuRowCard(
                 icon = Icons.Rounded.EditNote,
                 title = "Revisão mensal (5 min)",
                 subtitle = "O que correu bem e o que ajustar",
@@ -291,9 +371,17 @@ private fun MaisMenuView(
         item { SectionHeader("Exportar dados") }
         item {
             MenuRowCard(
+                icon = Icons.Rounded.PictureAsPdf,
+                title = "Retrospetiva 2027 (PDF)",
+                subtitle = "Resumo imprimível de objetivos, finanças, bebé e revisões",
+                onClick = onExportPdf,
+            )
+        }
+        item {
+            MenuRowCard(
                 icon = Icons.Rounded.Download,
                 title = "Exportar CSV",
-                subtitle = "Objetivos, despesas, tarefas, agenda, bebé e revisões",
+                subtitle = "Todos os registos em formato folha de cálculo",
                 onClick = onExportCsv,
             )
         }
@@ -301,7 +389,7 @@ private fun MaisMenuView(
             MenuRowCard(
                 icon = Icons.Rounded.CalendarMonth,
                 title = "Adicionar datas ao calendário (.ics)",
-                subtitle = "Prazos, renovações, agenda do casal e consultas",
+                subtitle = "Prazos, renovações, validades, manutenção e consultas",
                 onClick = onExportIcs,
             )
         }
@@ -725,24 +813,26 @@ private fun SettingsView(
             }
         }
 
-        // Theme
+        // Theme (permanent Monochrome Dark — V2.0)
         item {
             EditorialCard {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Tema", style = MaterialTheme.typography.titleMedium)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(
-                            ThemeMode.SYSTEM to "Sistema",
-                            ThemeMode.LIGHT to "Claro",
-                            ThemeMode.DARK to "Escuro",
-                        ).forEach { (mode, label) ->
-                            FilterChip(
-                                selected = themeMode == mode,
-                                onClick = { onSetThemeMode(mode) },
-                                label = { Text(label) },
-                            )
-                        }
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.DarkMode,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                        Text("Aparência · Monochrome Dark", style = MaterialTheme.typography.titleMedium)
                     }
+                    Text(
+                        text = "Modo escuro monocromático permanente (#090909 · #141414 · #1E1E1E · #FFFFFF), independente das definições do telemóvel.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
         }

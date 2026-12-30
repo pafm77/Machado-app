@@ -277,6 +277,52 @@ service cloud.firestore {
              isRecentTimestamp(data.updatedAt);
     }
 
+    function isValidMonthlySaving(data) {
+      return data.yearMonth is string && data.yearMonth.matches('^20[2-9][0-9]-(0[1-9]|1[0-2])$') &&
+             isValidAmount(data.saved) &&
+             isValidAmount(data.invested) &&
+             isValidAmount(data.debtPaid) &&
+             isOptionalString(data, 'notes', 300) &&
+             data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+             isRecentTimestamp(data.createdAt) &&
+             isRecentTimestamp(data.updatedAt);
+    }
+
+    function isValidFamilyRecipe(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.freezable is bool &&
+             data.ingredients is list && data.ingredients.size() <= 40 &&
+             (data.ingredients.size() == 0 || (data.ingredients[0] is string && data.ingredients[0].size() <= 80)) &&
+             isOptionalString(data, 'notes', 500) &&
+             data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+             isRecentTimestamp(data.createdAt) &&
+             isRecentTimestamp(data.updatedAt);
+    }
+
+    function isValidImportantRecord(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.kind in ['CONTACTO', 'DOCUMENTO'] &&
+             isOptionalString(data, 'phone', 40) &&
+             isOptionalString(data, 'reference', 80) &&
+             isOptionalString(data, 'expiryDate', 20) &&
+             isOptionalString(data, 'notes', 300) &&
+             data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+             isRecentTimestamp(data.createdAt) &&
+             isRecentTimestamp(data.updatedAt);
+    }
+
+    function isValidMaintenanceItem(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.kind in ['CARRO', 'CASA', 'ELETRODOMESTICO'] &&
+             isOptionalString(data, 'dueDate', 20) &&
+             isValidAmount(data.estimatedCost) &&
+             data.completed is bool &&
+             isOptionalString(data, 'notes', 300) &&
+             data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+             isRecentTimestamp(data.createdAt) &&
+             isRecentTimestamp(data.updatedAt);
+    }
+
     // --- /users/{userId} (strictly private owner-only PII isolation) ---
     match /users/{userId} {
       allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
@@ -614,6 +660,68 @@ service cloud.firestore {
                          incoming().createdByUid == existing().createdByUid &&
                          incoming().createdAt == existing().createdAt &&
                          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'packed', 'updatedAt']);
+        allow delete: if isValidId(itemId) && isFamilyMember(familyId);
+      }
+
+      match /monthly_savings/{yearMonth} {
+        allow get: if isValidId(yearMonth) && isFamilyMember(familyId);
+        allow list: if isFamilyMember(familyId);
+        allow create: if isValidId(yearMonth) && isFamilyMember(familyId) &&
+                         incoming().createdByUid == request.auth.uid &&
+                         incoming().yearMonth == yearMonth &&
+                         incoming().keys().hasAll(['yearMonth', 'saved', 'invested', 'debtPaid', 'createdByUid', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['yearMonth', 'saved', 'invested', 'debtPaid', 'notes', 'createdByUid', 'createdAt', 'updatedAt']) &&
+                         isValidMonthlySaving(incoming());
+        allow update: if isValidMonthlySaving(incoming()) && isValidId(yearMonth) && isFamilyMember(familyId) &&
+                         incoming().yearMonth == existing().yearMonth &&
+                         incoming().createdByUid == existing().createdByUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['saved', 'invested', 'debtPaid', 'notes', 'updatedAt']);
+        allow delete: if isValidId(yearMonth) && isFamilyMember(familyId);
+      }
+
+      match /family_recipes/{recipeId} {
+        allow get: if isValidId(recipeId) && isFamilyMember(familyId);
+        allow list: if isFamilyMember(familyId);
+        allow create: if isValidId(recipeId) && isFamilyMember(familyId) &&
+                         incoming().createdByUid == request.auth.uid &&
+                         incoming().keys().hasAll(['title', 'freezable', 'ingredients', 'createdByUid', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['title', 'freezable', 'ingredients', 'notes', 'createdByUid', 'createdAt', 'updatedAt']) &&
+                         isValidFamilyRecipe(incoming());
+        allow update: if isValidFamilyRecipe(incoming()) && isValidId(recipeId) && isFamilyMember(familyId) &&
+                         incoming().createdByUid == existing().createdByUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'freezable', 'ingredients', 'notes', 'updatedAt']);
+        allow delete: if isValidId(recipeId) && isFamilyMember(familyId);
+      }
+
+      match /important_records/{recordId} {
+        allow get: if isValidId(recordId) && isFamilyMember(familyId);
+        allow list: if isFamilyMember(familyId);
+        allow create: if isValidId(recordId) && isFamilyMember(familyId) &&
+                         incoming().createdByUid == request.auth.uid &&
+                         incoming().keys().hasAll(['title', 'kind', 'createdByUid', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['title', 'kind', 'phone', 'reference', 'expiryDate', 'notes', 'createdByUid', 'createdAt', 'updatedAt']) &&
+                         isValidImportantRecord(incoming());
+        allow update: if isValidImportantRecord(incoming()) && isValidId(recordId) && isFamilyMember(familyId) &&
+                         incoming().createdByUid == existing().createdByUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'kind', 'phone', 'reference', 'expiryDate', 'notes', 'updatedAt']);
+        allow delete: if isValidId(recordId) && isFamilyMember(familyId);
+      }
+
+      match /maintenance_items/{itemId} {
+        allow get: if isValidId(itemId) && isFamilyMember(familyId);
+        allow list: if isFamilyMember(familyId);
+        allow create: if isValidId(itemId) && isFamilyMember(familyId) &&
+                         incoming().createdByUid == request.auth.uid &&
+                         incoming().keys().hasAll(['title', 'kind', 'estimatedCost', 'completed', 'createdByUid', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['title', 'kind', 'dueDate', 'estimatedCost', 'completed', 'notes', 'createdByUid', 'createdAt', 'updatedAt']) &&
+                         isValidMaintenanceItem(incoming());
+        allow update: if isValidMaintenanceItem(incoming()) && isValidId(itemId) && isFamilyMember(familyId) &&
+                         incoming().createdByUid == existing().createdByUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'kind', 'dueDate', 'estimatedCost', 'completed', 'notes', 'updatedAt']);
         allow delete: if isValidId(itemId) && isFamilyMember(familyId);
       }
     }

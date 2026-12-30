@@ -304,6 +304,71 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["title", "category", "packed", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "MonthlySaving": {
+      "title": "MonthlySaving",
+      "description": "Registo mensal real de poupança, investimento e amortização em euros.",
+      "type": "object",
+      "properties": {
+        "yearMonth": { "type": "string", "description": "Formato YYYY-MM (ex.: 2027-01)." },
+        "saved": { "type": "number" },
+        "invested": { "type": "number" },
+        "debtPaid": { "type": "number" },
+        "notes": { "type": "string" },
+        "createdByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["yearMonth", "saved", "invested", "debtPaid", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "FamilyRecipe": {
+      "title": "FamilyRecipe",
+      "description": "Receita favorita da família ligada à lista de compras e plano semanal.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "freezable": { "type": "boolean" },
+        "ingredients": { "type": "array", "description": "Lista simples de ingredientes base." },
+        "notes": { "type": "string" },
+        "createdByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "freezable", "ingredients", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "ImportantRecord": {
+      "title": "ImportantRecord",
+      "description": "Contacto útil ou validade de documento familiar (sem palavras-passe nem segredos).",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "kind": { "type": "string", "enum": ["CONTACTO", "DOCUMENTO"] },
+        "phone": { "type": "string" },
+        "reference": { "type": "string" },
+        "expiryDate": { "type": "string" },
+        "notes": { "type": "string" },
+        "createdByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "kind", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "MaintenanceItem": {
+      "title": "MaintenanceItem",
+      "description": "Manutenção periódica do carro, casa ou eletrodomésticos.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "kind": { "type": "string", "enum": ["CARRO", "CASA", "ELETRODOMESTICO"] },
+        "dueDate": { "type": "string" },
+        "estimatedCost": { "type": "number" },
+        "completed": { "type": "boolean" },
+        "notes": { "type": "string" },
+        "createdByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "kind", "estimatedCost", "completed", "createdByUid", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -382,6 +447,22 @@
     "/families/{familyId}/baby_checklist/{itemId}": {
       "schema": { "$ref": "#/entities/BabyChecklistItem" },
       "description": "Checklist da mala de passeio, creche e farmácia."
+    },
+    "/families/{familyId}/monthly_savings/{yearMonth}": {
+      "schema": { "$ref": "#/entities/MonthlySaving" },
+      "description": "Histórico mensal de poupança, investimento e amortização."
+    },
+    "/families/{familyId}/family_recipes/{recipeId}": {
+      "schema": { "$ref": "#/entities/FamilyRecipe" },
+      "description": "Banco de receitas favoritas ligadas à lista de compras."
+    },
+    "/families/{familyId}/important_records/{recordId}": {
+      "schema": { "$ref": "#/entities/ImportantRecord" },
+      "description": "Contactos úteis e validades de documentos familiares."
+    },
+    "/families/{familyId}/maintenance_items/{itemId}": {
+      "schema": { "$ref": "#/entities/MaintenanceItem" },
+      "description": "Manutenção periódica do carro, casa e eletrodomésticos."
     }
   }
 }

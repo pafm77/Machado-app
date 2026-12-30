@@ -810,6 +810,90 @@ data class BabyChecklistItem(
     val bagCategory: BabyBagCategory get() = BabyBagCategory.fromRaw(category)
 }
 
+@Keep
+@IgnoreExtraProperties
+data class MonthlySaving(
+    @DocumentId val id: String = "",
+    val yearMonth: String = "",
+    val saved: Double = 0.0,
+    val invested: Double = 0.0,
+    val debtPaid: Double = 0.0,
+    val notes: String = "",
+    val createdByUid: String = "",
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null,
+) {
+    val totalMonthly: Double get() = saved + invested + debtPaid
+}
+
+@Keep
+@IgnoreExtraProperties
+data class FamilyRecipe(
+    @DocumentId val id: String = "",
+    val title: String = "",
+    val freezable: Boolean = false,
+    val ingredients: List<String> = emptyList(),
+    val notes: String = "",
+    val createdByUid: String = "",
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null,
+)
+
+enum class ImportantRecordKind(val label: String) {
+    CONTACTO("Contacto"),
+    DOCUMENTO("Documento");
+
+    companion object {
+        fun fromRaw(raw: String?): ImportantRecordKind =
+            entries.firstOrNull { it.name == raw } ?: CONTACTO
+    }
+}
+
+@Keep
+@IgnoreExtraProperties
+data class ImportantRecord(
+    @DocumentId val id: String = "",
+    val title: String = "",
+    val kind: String = ImportantRecordKind.CONTACTO.name,
+    val phone: String = "",
+    val reference: String = "",
+    val expiryDate: String = "",
+    val notes: String = "",
+    val createdByUid: String = "",
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null,
+) {
+    val recordKind: ImportantRecordKind get() = ImportantRecordKind.fromRaw(kind)
+}
+
+enum class MaintenanceKind(val label: String) {
+    CARRO("Carro"),
+    CASA("Casa"),
+    ELETRODOMESTICO("Eletrodoméstico");
+
+    companion object {
+        fun fromRaw(raw: String?): MaintenanceKind =
+            entries.firstOrNull { it.name == raw } ?: CASA
+    }
+}
+
+@Keep
+@IgnoreExtraProperties
+data class MaintenanceItem(
+    @DocumentId val id: String = "",
+    val title: String = "",
+    val kind: String = MaintenanceKind.CASA.name,
+    val dueDate: String = "",
+    val estimatedCost: Double = 0.0,
+    val completed: Boolean = false,
+    val notes: String = "",
+    val createdByUid: String = "",
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null,
+) {
+    val maintenanceKind: MaintenanceKind get() = MaintenanceKind.fromRaw(kind)
+}
+
 object PtFormat {
     private val euroFormat: NumberFormat by lazy {
         NumberFormat.getCurrencyInstance(Locale("pt", "PT"))
