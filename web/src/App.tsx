@@ -577,6 +577,13 @@ function FamilySession({ user }: { user: User }) {
                 importantRecords,
                 maintenanceItems,
                 reviews,
+                financeTargets,
+                babyProfile,
+                babyChecklist,
+                meals,
+                recipes,
+                shopping,
+                suggestions,
               });
               showToast('Ficheiro CSV descarregado.');
             }}
@@ -591,7 +598,7 @@ function FamilySession({ user }: { user: User }) {
                 importantRecords,
                 maintenanceItems,
               });
-              showToast(count > 0 ? `${count} datas exportadas para .ics.` : 'Sem datas futuras para exportar.');
+              showToast(count > 0 ? `${count} datas exportadas para .ics.` : 'Sem datas válidas para exportar.');
             }}
             onPrintPdf={() => window.print()}
             onSignOut={handleSignOut}

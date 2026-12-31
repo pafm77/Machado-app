@@ -981,6 +981,7 @@ function SettingsSubpage({
 
       <div className="card col" style={{ gap: 10 }}>
         <h2 style={{ fontSize: 19 }}>Exportar dados</h2>
+        <p className="small muted">Os ficheiros incluem dados pessoais. Guarda-os em segurança. O CSV é um relatório dos módulos visíveis, não uma cópia integral da base de dados nem um ficheiro de restauro.</p>
         <button type="button" className="btn btn-secondary btn-full" onClick={onExportCsv}>
           <FileDown size={16} /> Exportar CSV (Excel / Sheets)
         </button>
