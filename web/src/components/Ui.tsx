@@ -10,7 +10,7 @@ export function LogoMark({ size = 128 }: { size?: number }) {
         height: size,
         borderRadius: Math.round(size * 0.24),
         border: '1px solid var(--mono-outline)',
-        background: '#0e0e0c',
+        background: '#0e0e0e',
         overflow: 'hidden',
         flexShrink: 0,
       }}

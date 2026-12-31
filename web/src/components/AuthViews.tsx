@@ -250,7 +250,7 @@ export function PinUnlockView({
   defaultPhone: string;
   initialLockedSeconds?: number;
   onVerify: (phone: string, pin: string) => Promise<PinVerifyOutcome>;
-  onResetAndSignOut: () => void;
+  onResetAndSignOut: () => Promise<void>;
 }) {
   const [phone, setPhone] = useState(formatPhoneDisplay(defaultPhone));
   const [pin, setPin] = useState('');
@@ -271,16 +271,22 @@ export function PinUnlockView({
     setPin(next);
     if (next.length === 4) {
       setChecking(true);
-      const res = await onVerify(phone, next);
-      setChecking(false);
-      if (!res.ok) {
-        setPin('');
-        if (res.lockedSeconds > 0) {
-          setLockedSecs(res.lockedSeconds);
-          setError(`Acesso pausado por segurança. Aguarda ${res.lockedSeconds}s.`);
-        } else {
-          setError(`Telemóvel ou PIN incorreto. Restam ${res.remainingAttempts ?? 0} tentativas.`);
+      try {
+        const res = await onVerify(phone, next);
+        if (!res.ok) {
+          setPin('');
+          if (res.lockedSeconds > 0) {
+            setLockedSecs(res.lockedSeconds);
+            setError(`Acesso pausado por segurança. Aguarda ${res.lockedSeconds}s.`);
+          } else {
+            setError(`Telemóvel ou PIN incorreto. Restam ${res.remainingAttempts ?? 0} tentativas.`);
+          }
         }
+      } catch {
+        setPin('');
+        setError('Não foi possível verificar o PIN. Tenta novamente ou entra com Google.');
+      } finally {
+        setChecking(false);
       }
     }
   }
@@ -316,7 +322,12 @@ export function PinUnlockView({
           }}
           onBackspace={() => setPin((p) => p.slice(0, -1))}
         />
-        <button type="button" className="btn btn-ghost" onClick={onResetAndSignOut}>
+        <button type="button" className="btn btn-ghost" disabled={checking} onClick={async () => {
+          setChecking(true);
+          try { await onResetAndSignOut(); }
+          catch { setError('Não foi possível terminar sessão. Tenta novamente.'); }
+          finally { setChecking(false); }
+        }}>
           Esqueci o PIN · Entrar com Google
         </button>
       </div>

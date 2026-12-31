@@ -525,7 +525,7 @@ function RecipeModal({ initial, onClose, onSave }: { initial: FamilyRecipe | nul
           <Snowflake size={15} /> {freezable ? 'Sim, dá para congelar' : 'Marcar como congelável'}
         </button>
         <div className="field"><label>Ingredientes (um por linha ou vírgulas)</label><textarea rows={4} value={ingText} onChange={(e) => setIngText(e.target.value)} placeholder="Arroz&#10;Frango&#10;Brócolos" /></div>
-        <div className="field"><label>Notas / preparação</label><textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
+        <div className="field"><label>Notas / preparação</label><textarea rows={2} maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
         <button type="submit" className="btn btn-primary btn-full" disabled={busy || !title.trim()}>Guardar receita</button>
       </form>
     </Modal>
@@ -750,7 +750,7 @@ function RecordModal({ initial, onClose, onSave }: { initial: ImportantRecord | 
           <div className="field"><label>Validade (opcional)</label><input type="date" value={expiryDate} onChange={(e) => setExpiryDate(e.target.value)} /></div>
         </div>
         <div className="field"><label>Referência / apólice (sem PINs)</label><input value={reference} onChange={(e) => setReference(e.target.value)} /></div>
-        <div className="field"><label>Notas</label><textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
+        <div className="field"><label>Notas</label><textarea rows={2} maxLength={300} value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
         <button type="submit" className="btn btn-primary btn-full" disabled={busy || !title.trim()}>Guardar</button>
       </form>
     </Modal>

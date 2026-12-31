@@ -426,12 +426,16 @@ function ProfileModal({
   const [introducedFoods, setIntroducedFoods] = useState(initial?.introducedFoods ?? '');
   const [allergiesNotes, setAllergiesNotes] = useState(initial?.allergiesNotes ?? '');
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
+    setError('');
     try {
       await onSave({ clothingSize, diaperSize, introducedFoods, allergiesNotes });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Não foi possível guardar o perfil.');
     } finally {
       setBusy(false);
     }
@@ -443,21 +447,22 @@ function ProfileModal({
         <div className="grid-2">
           <div className="field">
             <label>Tamanho roupa</label>
-            <input value={clothingSize} onChange={(e) => setClothingSize(e.target.value)} placeholder="Ex.: 6-9M" />
+            <input maxLength={60} value={clothingSize} onChange={(e) => setClothingSize(e.target.value)} placeholder="Ex.: 6-9M" />
           </div>
           <div className="field">
             <label>Tamanho fralda</label>
-            <input value={diaperSize} onChange={(e) => setDiaperSize(e.target.value)} placeholder="Ex.: 3" />
+            <input maxLength={60} value={diaperSize} onChange={(e) => setDiaperSize(e.target.value)} placeholder="Ex.: 3" />
           </div>
         </div>
         <div className="field">
           <label>Alimentos introduzidos</label>
-          <textarea rows={3} value={introducedFoods} onChange={(e) => setIntroducedFoods(e.target.value)} />
+          <textarea rows={3} maxLength={1000} value={introducedFoods} onChange={(e) => setIntroducedFoods(e.target.value)} />
         </div>
         <div className="field">
           <label>Alergias e notas importantes</label>
-          <textarea rows={2} value={allergiesNotes} onChange={(e) => setAllergiesNotes(e.target.value)} />
+          <textarea rows={2} maxLength={500} value={allergiesNotes} onChange={(e) => setAllergiesNotes(e.target.value)} />
         </div>
+        {error && <Notice>{error}</Notice>}
         <button type="submit" className="btn btn-primary btn-full" disabled={busy}>Guardar perfil</button>
       </form>
     </Modal>
@@ -513,7 +518,7 @@ function ApptModal({
         </div>
         <div className="field">
           <label>Notas (opcional)</label>
-          <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Local, perguntas para levar..." />
+          <textarea rows={2} maxLength={300} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Local, perguntas para levar..." />
         </div>
         <button type="button" className="btn btn-secondary" onClick={() => setCompleted((c) => !c)}>
           {completed ? <CheckCircle2 size={16} /> : <Circle size={16} />} {completed ? 'Concluída' : 'Pendente'}

@@ -6,6 +6,7 @@ import {
   getDoc,
   onSnapshot,
   query,
+  runTransaction,
   serverTimestamp,
   setDoc,
   updateDoc,
@@ -14,6 +15,7 @@ import {
   type Unsubscribe,
 } from 'firebase/firestore';
 import { auth, db } from './firebase';
+import { babyProfileWriteTarget, selectBabyProfile } from './babyProfile';
 import type {
   AppointmentKind,
   BabyAppointment,
@@ -78,7 +80,11 @@ function randomInviteCode(): string {
 export function subscribeUserProfile(uid: string, cb: (p: UserProfile | null) => void, onErr: (e: Error) => void): Unsubscribe {
   return onSnapshot(
     doc(requireDb(), 'users', uid),
-    (snap) => cb(snap.exists() ? ({ id: snap.id, ...snap.data() } as UserProfile) : null),
+    { includeMetadataChanges: true },
+    (snap) => {
+      if (!snap.exists() && snap.metadata.fromCache) return;
+      cb(snap.exists() ? ({ ...snap.data(), id: snap.id } as UserProfile) : null);
+    },
     (e) => onErr(e),
   );
 }
@@ -86,7 +92,11 @@ export function subscribeUserProfile(uid: string, cb: (p: UserProfile | null) =>
 export function subscribeFamily(familyId: string, cb: (f: Family | null) => void, onErr: (e: Error) => void): Unsubscribe {
   return onSnapshot(
     doc(requireDb(), 'families', familyId),
-    (snap) => cb(snap.exists() ? ({ id: snap.id, ...snap.data() } as Family) : null),
+    { includeMetadataChanges: true },
+    (snap) => {
+      if (!snap.exists() && snap.metadata.fromCache) return;
+      cb(snap.exists() ? ({ ...snap.data(), id: snap.id } as Family) : null);
+    },
     (e) => onErr(e),
   );
 }
@@ -97,7 +107,7 @@ export function subscribeMyInvites(uid: string, cb: (items: InviteCode[]) => voi
     q,
     (snap) => {
       const list = snap.docs
-        .map((d) => ({ id: d.id, ...d.data() } as InviteCode))
+        .map((d) => ({ ...d.data(), id: d.id } as InviteCode))
         .filter((i) => !i.used);
       cb(list);
     },
@@ -111,6 +121,7 @@ export async function ensureUserProfile(): Promise<void> {
   if (!user) throw new Error('Sem sessão.');
   const ref = doc(database, 'users', user.uid);
   const snap = await getDoc(ref);
+  if (auth?.currentUser?.uid !== user.uid) return;
   const displayName = cleanStr(user.displayName || 'Membro', 80) || 'Membro';
   const email = cleanStr(user.email || '', 160);
   const photoUrl = cleanStr(user.photoURL || '', 500);
@@ -123,15 +134,22 @@ export async function ensureUserProfile(): Promise<void> {
     };
     if (email) payload.email = email;
     if (photoUrl) payload.photoUrl = photoUrl;
-    await setDoc(ref, payload);
+    await runTransaction(database, async (tx) => {
+      const existing = await tx.get(ref);
+      if (auth?.currentUser?.uid !== user.uid) throw new Error('Sessão alterada.');
+      if (!existing.exists()) tx.set(ref, payload);
+    });
   } else {
-    const patch: Record<string, unknown> = {
-      displayName,
-      updatedAt: serverTimestamp(),
-    };
-    if (email) patch.email = email;
-    if (photoUrl) patch.photoUrl = photoUrl;
-    await updateDoc(ref, patch);
+    // Keep the family-specific name chosen by the user. Avoid a write on every login.
+    const existing = snap.data();
+    const patch: Record<string, unknown> = {};
+    if (!existing.displayName) patch.displayName = displayName;
+    if (email && email !== existing.email) patch.email = email;
+    if (photoUrl && photoUrl !== existing.photoUrl) patch.photoUrl = photoUrl;
+    if (Object.keys(patch).length) {
+      if (auth?.currentUser?.uid !== user.uid) return;
+      await updateDoc(ref, { ...patch, updatedAt: serverTimestamp() });
+    }
   }
 }
 
@@ -266,11 +284,12 @@ export function subscribeSubcollection<T>(
   familyId: string,
   sub: string,
   cb: (items: T[]) => void,
+  onErr: (e: Error) => void,
 ): Unsubscribe {
   return onSnapshot(
     collection(requireDb(), 'families', familyId, sub),
-    (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() } as T))),
-    () => cb([]),
+    (snap) => cb(snap.docs.map((d) => ({ ...d.data(), id: d.id } as T))),
+    onErr,
   );
 }
 
@@ -279,12 +298,21 @@ export function subscribeSingleton<T>(
   sub: string,
   docId: string,
   cb: (item: T | null) => void,
+  onErr: (e: Error) => void,
 ): Unsubscribe {
   return onSnapshot(
     doc(requireDb(), 'families', familyId, sub, docId),
-    (snap) => cb(snap.exists() ? ({ id: snap.id, ...snap.data() } as T) : null),
-    () => cb(null),
+    (snap) => cb(snap.exists() ? ({ ...snap.data(), id: snap.id } as T) : null),
+    onErr,
   );
+}
+
+// Android historically used current; the first Web version used main.
+// Retain both documents and read the canonical one first. No migration or deletion.
+export function subscribeBabyProfile(familyId: string, cb: (item: BabyProfile | null) => void, onErr: (e: Error) => void): Unsubscribe {
+  return subscribeSubcollection<BabyProfile>(familyId, 'baby_profile', (profiles) => {
+    cb(selectBabyProfile(profiles));
+  }, onErr);
 }
 
 // --- CRUD Helpers ---
@@ -474,7 +502,7 @@ export async function saveBabyAppointment(
     title: cleanStr(input.title, 120),
     kind: input.kind,
     date: cleanStr(input.date, 20),
-    notes: cleanStr(input.notes, 400),
+    notes: cleanStr(input.notes, 300),
     completed: Boolean(input.completed),
     updatedAt: serverTimestamp(),
   };
@@ -515,7 +543,7 @@ export const toggleBabyExpense = (familyId: string, e: BabyExpense) =>
 
 export async function saveBabyProfile(
   familyId: string,
-  exists: boolean,
+  _exists: boolean,
   data: Omit<BabyProfile, 'id'>,
 ) {
   const uid = requireUid();
@@ -523,11 +551,20 @@ export async function saveBabyProfile(
     clothingSize: cleanStr(data.clothingSize, 60),
     diaperSize: cleanStr(data.diaperSize, 60),
     introducedFoods: cleanStr(data.introducedFoods, 1000),
-    allergiesNotes: cleanStr(data.allergiesNotes, 600),
+    allergiesNotes: cleanStr(data.allergiesNotes, 500),
     updatedAt: serverTimestamp(),
   };
-  if (exists) await updateDoc(docRef(familyId, 'baby_profile', 'main'), payload);
-  else await setDoc(docRef(familyId, 'baby_profile', 'main'), { ...payload, createdByUid: uid, createdAt: serverTimestamp() });
+  const current = docRef(familyId, 'baby_profile', 'current');
+  const legacy = docRef(familyId, 'baby_profile', 'main');
+  await runTransaction(requireDb(), async (tx) => {
+    const currentSnap = await tx.get(current);
+    const legacySnap = await tx.get(legacy);
+    const target = babyProfileWriteTarget(currentSnap.exists(), legacySnap.exists());
+    if (auth?.currentUser?.uid !== uid) throw new Error('Sessão alterada.');
+    if (target === 'main') tx.update(legacy, payload);
+    else if (currentSnap.exists()) tx.update(current, payload);
+    else tx.set(current, { ...payload, createdByUid: uid, createdAt: serverTimestamp() });
+  });
 }
 
 export async function addBabyChecklistItem(familyId: string, title: string, category: BabyBagCategory) {
@@ -646,7 +683,7 @@ export async function saveFamilyRecipe(
     title: cleanStr(input.title, 120),
     freezable: Boolean(input.freezable),
     ingredients: cleanIngs,
-    notes: cleanStr(input.notes, 600),
+    notes: cleanStr(input.notes, 500),
     updatedAt: serverTimestamp(),
   };
   if (existingId) await updateDoc(docRef(familyId, 'family_recipes', existingId), payload);
@@ -683,7 +720,7 @@ export async function saveImportantRecord(
     phone: cleanStr(input.phone, 40),
     reference: cleanStr(input.reference, 80),
     expiryDate: cleanStr(input.expiryDate, 20),
-    notes: cleanStr(input.notes, 400),
+    notes: cleanStr(input.notes, 300),
     updatedAt: serverTimestamp(),
   };
   if (existingId) await updateDoc(docRef(familyId, 'important_records', existingId), payload);

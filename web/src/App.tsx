@@ -43,6 +43,7 @@ import {
   saveSuggestion,
   sendRecipeIngredientsToShopping,
   subscribeFamily,
+  subscribeBabyProfile,
   subscribeMyInvites,
   subscribeSingleton,
   subscribeSubcollection,
@@ -127,18 +128,36 @@ export default function App() {
   return <AuthenticatedApp />;
 }
 
+function LoadingScreen() {
+  return <div className="page-container" style={{ minHeight: '100dvh', justifyContent: 'center', alignItems: 'center' }}><span className="spinner" /> <span className="small muted">A carregar…</span></div>;
+}
+
 function AuthenticatedApp() {
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
+  useEffect(() => onAuthStateChanged(auth!, (nextUser) => {
+    setUser(nextUser);
+    setAuthReady(true);
+  }), []);
+  if (!authReady) return <LoadingScreen />;
+  if (!user) return <LoginScreen />;
+  // Remount all session-local state when the authenticated account changes.
+  return <FamilySession key={user.uid} user={user} />;
+}
+
+function FamilySession({ user }: { user: User }) {
+  const [profileReady, setProfileReady] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const [dataReadyFamily, setDataReadyFamily] = useState('');
+  const [loadError, setLoadError] = useState('');
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [family, setFamily] = useState<Family | null>(null);
-  const [loadingFamily, setLoadingFamily] = useState(false);
-  const [syncError, setSyncError] = useState('');
+  const [loadingFamily, setLoadingFamily] = useState(true);
   const [invites, setInvites] = useState<InviteCode[]>([]);
 
   // Local PIN lock state
-  const [pinState, setPinState] = useState<PinLockState | null>(null);
-  const [unlocked, setUnlocked] = useState(false);
+  const [pinState, setPinState] = useState<PinLockState>(() => loadPinState(user.uid));
+  const [unlocked, setUnlocked] = useState(() => pinState.configured && !pinState.enabled);
   const [editingPin, setEditingPin] = useState(false);
   const lastHiddenAtRef = useRef<number | null>(null);
 
@@ -189,42 +208,18 @@ function AuthenticatedApp() {
     }
   }, [showToast]);
 
-  // Auth listener
-  useEffect(() => {
-    const firebaseAuth = auth!;
-    return onAuthStateChanged(firebaseAuth, async (nextUser) => {
-      setUser(nextUser);
-      setSyncError('');
-      if (!nextUser) {
-        setProfile(null);
-        setFamily(null);
-        setPinState(null);
-        setUnlocked(false);
-        setEditingPin(false);
-        setInvites([]);
-        setAuthReady(true);
-        return;
-      }
-      const pState = loadPinState(nextUser.uid);
-      setPinState(pState);
-      setUnlocked(!pState.enabled);
-      try {
-        await ensureUserProfile();
-      } catch (e: unknown) {
-        setSyncError(e instanceof Error ? e.message : 'Erro ao preparar perfil.');
-      }
-      setAuthReady(true);
-    });
-  }, []);
-
   // Auto-lock after 5 minutes in background when PIN lock is enabled
   useEffect(() => {
     function handleVisibility() {
       if (!pinState?.enabled) return;
       if (document.hidden) {
         lastHiddenAtRef.current = Date.now();
-      } else if (lastHiddenAtRef.current && Date.now() - lastHiddenAtRef.current >= AUTO_LOCK_MS) {
-        setUnlocked(false);
+      } else {
+        if (lastHiddenAtRef.current && Date.now() - lastHiddenAtRef.current >= AUTO_LOCK_MS) {
+          setDataReadyFamily('');
+          setEditingPin(false);
+          setUnlocked(false);
+        }
         lastHiddenAtRef.current = null;
       }
     }
@@ -232,121 +227,140 @@ function AuthenticatedApp() {
     return () => document.removeEventListener('visibilitychange', handleVisibility);
   }, [pinState?.enabled]);
 
-  // Subscribe user profile & invites
+  // Do not display family setup or start listeners before the session is unlocked
+  // and the profile has been successfully prepared.
   useEffect(() => {
-    if (!user) return;
-    const u1 = subscribeUserProfile(
-      user.uid,
-      (p) => setProfile(p),
-      (e) => setSyncError(e.message),
-    );
-    const u2 = subscribeMyInvites(user.uid, setInvites);
-    return () => {
-      u1();
-      u2();
-    };
-  }, [user]);
+    if (!unlocked) return;
+    let active = true;
+    let stop: (() => void) | undefined;
+    let stopInvites: (() => void) | undefined;
+    setProfileReady(false);
+    setLoadError('');
+    ensureUserProfile().then(() => {
+      if (!active || auth?.currentUser?.uid !== user.uid) return;
+      stop = subscribeUserProfile(user.uid, (p) => {
+        if (!active || auth?.currentUser?.uid !== user.uid) return;
+        if (!p) { setProfileReady(false); setLoadError('Não foi possível confirmar o teu perfil. Tenta novamente.'); return; }
+        setProfile(p);
+        setProfileReady(true);
+      }, (e) => { if (active) setLoadError(e.message); });
+      stopInvites = subscribeMyInvites(user.uid, (items) => { if (active) setInvites(items); });
+    }).catch((e: unknown) => {
+      if (active) setLoadError(e instanceof Error ? e.message : 'Erro ao preparar perfil.');
+    });
+    return () => { active = false; stop?.(); stopInvites?.(); };
+  }, [user.uid, unlocked, retry]);
 
-  // Subscribe family doc
   const familyId = profile?.familyId ?? '';
   useEffect(() => {
-    if (!familyId) {
+    if (!unlocked || !profileReady || !familyId) {
       setFamily(null);
       setLoadingFamily(false);
       return;
     }
+    let active = true;
     setLoadingFamily(true);
-    const unsub = subscribeFamily(
-      familyId,
-      (f) => {
+    setFamily(null);
+    const unsub = subscribeFamily(familyId, (f) => {
+      if (!active || auth?.currentUser?.uid !== user.uid) return;
+      if (!f || !f.memberUids.includes(user.uid)) {
+        setFamily(null);
+        setLoadError('Não foi possível confirmar a tua família. Tenta novamente.');
+      } else {
         setFamily(f);
-        setLoadingFamily(false);
-      },
-      (e) => {
-        setSyncError(e.message);
-        setLoadingFamily(false);
-      },
-    );
-    return unsub;
-  }, [familyId]);
+      }
+      setLoadingFamily(false);
+    }, (e) => {
+      if (!active) return;
+      setFamily(null);
+      setLoadError(e.message);
+      setLoadingFamily(false);
+    });
+    return () => { active = false; unsub(); };
+  }, [familyId, profileReady, unlocked, user.uid, retry]);
+  const confirmedFamilyId = family?.id === familyId && family.memberUids.includes(user.uid) ? familyId : '';
 
-  // Subscribe all family subcollections when authenticated, unlocked, and family exists
+  // Wait for the first successful result from every collection. Never interpret
+  // a permission/network error as an empty collection or allow writes while loading.
   useEffect(() => {
-    if (!familyId || !family || !unlocked) {
-      setGoals([]);
-      setReminders([]);
-      setFinanceTargets(null);
-      setMonthlySavings([]);
-      setBigExpenses([]);
-      setContracts([]);
-      setBabyAppointments([]);
-      setBabyMemories([]);
-      setBabyExpenses([]);
-      setBabyProfile(null);
-      setBabyChecklist([]);
-      setMeals([]);
-      setRecipes([]);
-      setShopping([]);
-      setHomeTasks([]);
-      setCoupleDates([]);
-      setImportantRecords([]);
-      setMaintenanceItems([]);
-      setReviews([]);
-      setSuggestions([]);
-      return;
+    setDataReadyFamily('');
+    setGoals([]);
+    setReminders([]);
+    setFinanceTargets(null);
+    setMonthlySavings([]);
+    setBigExpenses([]);
+    setContracts([]);
+    setBabyAppointments([]);
+    setBabyMemories([]);
+    setBabyExpenses([]);
+    setBabyProfile(null);
+    setBabyChecklist([]);
+    setMeals([]);
+    setRecipes([]);
+    setShopping([]);
+    setHomeTasks([]);
+    setCoupleDates([]);
+    setImportantRecords([]);
+    setMaintenanceItems([]);
+    setReviews([]);
+    setSuggestions([]);
+    if (!confirmedFamilyId || !unlocked || !profileReady) return;
+    let active = true;
+    let hasFailed = false;
+    const pending = new Set(['goals', 'reminders', 'finance_targets', 'monthly_savings', 'big_expenses', 'contracts', 'baby_appointments', 'baby_memories', 'baby_expenses', 'baby_profile', 'baby_checklist', 'meals', 'family_recipes', 'shopping', 'home_tasks', 'couple_dates', 'important_records', 'maintenance_items', 'monthly_reviews', 'suggestion_templates']);
+    function received<T>(name: string, update: (value: T) => void) {
+      return (value: T) => {
+        if (!active || auth?.currentUser?.uid !== user.uid) return;
+        update(value);
+        pending.delete(name);
+        if (!hasFailed && pending.size === 0) setDataReadyFamily(confirmedFamilyId);
+      };
     }
-
+    const failed = (e: Error) => {
+      if (!active) return;
+      hasFailed = true;
+      setDataReadyFamily('');
+      setLoadError(e.message || 'Não foi possível sincronizar os dados.');
+    };
     const unsubs = [
-      subscribeSubcollection<Goal>(familyId, 'goals', setGoals),
-      subscribeSubcollection<Reminder>(familyId, 'reminders', setReminders),
-      subscribeSingleton<FinanceTargets>(familyId, 'finance_targets', '2027', setFinanceTargets),
-      subscribeSubcollection<MonthlySaving>(familyId, 'monthly_savings', setMonthlySavings),
-      subscribeSubcollection<BigExpense>(familyId, 'big_expenses', setBigExpenses),
-      subscribeSubcollection<ContractItem>(familyId, 'contracts', setContracts),
-      subscribeSubcollection<BabyAppointment>(familyId, 'baby_appointments', setBabyAppointments),
-      subscribeSubcollection<BabyMemory>(familyId, 'baby_memories', setBabyMemories),
-      subscribeSubcollection<BabyExpense>(familyId, 'baby_expenses', setBabyExpenses),
-      subscribeSingleton<BabyProfile>(familyId, 'baby_profile', 'main', setBabyProfile),
-      subscribeSubcollection<BabyChecklistItem>(familyId, 'baby_checklist', setBabyChecklist),
-      subscribeSubcollection<MealDay>(familyId, 'meals', setMeals),
-      subscribeSubcollection<FamilyRecipe>(familyId, 'family_recipes', setRecipes),
-      subscribeSubcollection<ShoppingItem>(familyId, 'shopping', setShopping),
-      subscribeSubcollection<HomeTask>(familyId, 'home_tasks', setHomeTasks),
-      subscribeSubcollection<CoupleDate>(familyId, 'couple_dates', setCoupleDates),
-      subscribeSubcollection<ImportantRecord>(familyId, 'important_records', setImportantRecords),
-      subscribeSubcollection<MaintenanceItem>(familyId, 'maintenance_items', setMaintenanceItems),
-      subscribeSubcollection<MonthlyReview>(familyId, 'monthly_reviews', setReviews),
-      subscribeSubcollection<SuggestionTemplate>(familyId, 'suggestion_templates', setSuggestions),
+      subscribeSubcollection<Goal>(confirmedFamilyId, 'goals', received('goals', setGoals), failed),
+      subscribeSubcollection<Reminder>(confirmedFamilyId, 'reminders', received('reminders', setReminders), failed),
+      subscribeSingleton<FinanceTargets>(confirmedFamilyId, 'finance_targets', '2027', received('finance_targets', setFinanceTargets), failed),
+      subscribeSubcollection<MonthlySaving>(confirmedFamilyId, 'monthly_savings', received('monthly_savings', setMonthlySavings), failed),
+      subscribeSubcollection<BigExpense>(confirmedFamilyId, 'big_expenses', received('big_expenses', setBigExpenses), failed),
+      subscribeSubcollection<ContractItem>(confirmedFamilyId, 'contracts', received('contracts', setContracts), failed),
+      subscribeSubcollection<BabyAppointment>(confirmedFamilyId, 'baby_appointments', received('baby_appointments', setBabyAppointments), failed),
+      subscribeSubcollection<BabyMemory>(confirmedFamilyId, 'baby_memories', received('baby_memories', setBabyMemories), failed),
+      subscribeSubcollection<BabyExpense>(confirmedFamilyId, 'baby_expenses', received('baby_expenses', setBabyExpenses), failed),
+      subscribeBabyProfile(confirmedFamilyId, received('baby_profile', setBabyProfile), failed),
+      subscribeSubcollection<BabyChecklistItem>(confirmedFamilyId, 'baby_checklist', received('baby_checklist', setBabyChecklist), failed),
+      subscribeSubcollection<MealDay>(confirmedFamilyId, 'meals', received('meals', setMeals), failed),
+      subscribeSubcollection<FamilyRecipe>(confirmedFamilyId, 'family_recipes', received('family_recipes', setRecipes), failed),
+      subscribeSubcollection<ShoppingItem>(confirmedFamilyId, 'shopping', received('shopping', setShopping), failed),
+      subscribeSubcollection<HomeTask>(confirmedFamilyId, 'home_tasks', received('home_tasks', setHomeTasks), failed),
+      subscribeSubcollection<CoupleDate>(confirmedFamilyId, 'couple_dates', received('couple_dates', setCoupleDates), failed),
+      subscribeSubcollection<ImportantRecord>(confirmedFamilyId, 'important_records', received('important_records', setImportantRecords), failed),
+      subscribeSubcollection<MaintenanceItem>(confirmedFamilyId, 'maintenance_items', received('maintenance_items', setMaintenanceItems), failed),
+      subscribeSubcollection<MonthlyReview>(confirmedFamilyId, 'monthly_reviews', received('monthly_reviews', setReviews), failed),
+      subscribeSubcollection<SuggestionTemplate>(confirmedFamilyId, 'suggestion_templates', received('suggestion_templates', setSuggestions), failed),
     ];
 
-    return () => unsubs.forEach((u) => u());
-  }, [familyId, family, unlocked]);
+    return () => { active = false; unsubs.forEach((u) => u()); };
+  }, [confirmedFamilyId, unlocked, profileReady, user.uid, retry]);
 
   async function handleSignOut() {
     await signOutAccount();
-    setTab('HOJE');
-    setMaisSubpage('MENU');
   }
 
   async function handleResetPinAndSignOut() {
-    if (user) clearPinLock(user.uid);
     await handleSignOut();
+    clearPinLock(user.uid);
   }
 
   const initialLockedSeconds = useMemo(() => {
     if (!pinState || pinState.lockedUntilMs <= Date.now()) return 0;
     return Math.ceil((pinState.lockedUntilMs - Date.now()) / 1000);
   }, [pinState]);
-
-  if (!authReady) {
-    return (
-      <div className="page-container" style={{ minHeight: '100dvh', justifyContent: 'center', alignItems: 'center' }}>
-        <span className="spinner" />
-      </div>
-    );
-  }
-
-  if (!user) return <LoginScreen />;
 
   if (pinState && !pinState.configured) {
     return (
@@ -398,7 +412,16 @@ function AuthenticatedApp() {
     );
   }
 
-  if (!familyId || (!family && !loadingFamily)) {
+  if (loadError) {
+    return <div className="page-container" style={{ minHeight: '100dvh', justifyContent: 'center' }}>
+      <Notice>Não foi possível carregar os dados familiares. {loadError}</Notice>
+      <button className="btn btn-primary" onClick={() => { setLoadError(''); setProfileReady(false); setDataReadyFamily(''); setRetry((n) => n + 1); }}>Tentar novamente</button>
+      <button className="btn btn-secondary" onClick={() => { void handleSignOut().catch(() => setLoadError('Não foi possível terminar sessão.')); }}>Terminar sessão</button>
+    </div>;
+  }
+  if (!profileReady) return <LoadingScreen />;
+
+  if (!familyId) {
     return (
       <FamilySetupView
         defaultName={profile?.displayName || user.displayName || ''}
@@ -415,25 +438,14 @@ function AuthenticatedApp() {
     );
   }
 
-  if (!family || loadingFamily) {
-    return (
-      <div className="page-container" style={{ minHeight: '100dvh', justifyContent: 'center', alignItems: 'center' }}>
-        <span className="spinner" />
-      </div>
-    );
-  }
+  if (!family || !confirmedFamilyId || loadingFamily || dataReadyFamily !== confirmedFamilyId) return <LoadingScreen />;
 
-  const totalSavedYear = (financeTargets?.currentSaved ?? 0) + monthlySavings.reduce((s, m) => s + m.saved, 0);
-  const totalInvestedYear = (financeTargets?.currentInvestment ?? 0) + monthlySavings.reduce((s, m) => s + m.invested, 0);
+  const totalSavedYear = (financeTargets?.currentSaved ?? 0) + monthlySavings.filter((m) => m.yearMonth.startsWith('2027-')).reduce((s, m) => s + m.saved, 0);
+  const totalInvestedYear = (financeTargets?.currentInvestment ?? 0) + monthlySavings.filter((m) => m.yearMonth.startsWith('2027-')).reduce((s, m) => s + m.invested, 0);
 
   return (
     <>
       <div className="app-shell no-print">
-        {syncError && (
-          <div style={{ maxWidth: 680, width: '100%', margin: '12px auto 0', padding: '0 16px' }}>
-            <Notice>{syncError}</Notice>
-          </div>
-        )}
 
         {tab === 'HOJE' && (
           <HojeTab
@@ -488,7 +500,7 @@ function AuthenticatedApp() {
             memories={babyMemories}
             expenses={babyExpenses}
             checklist={babyChecklist}
-            onSaveProfile={(exists, d) => runAction(() => saveBabyProfile(family.id, exists, d), 'Perfil atualizado.')}
+            onSaveProfile={async (exists, d) => { await saveBabyProfile(family.id, exists, d); showToast('Perfil atualizado.'); }}
             onSaveAppointment={(id, d) => runAction(() => saveBabyAppointment(family.id, id, d), 'Registo guardado.')}
             onToggleAppointment={(a) => runAction(() => toggleBabyAppointment(family.id, a))}
             onDeleteAppointment={(id) => runAction(() => deleteItem(family.id, 'baby_appointments', id), 'Registo removido.')}
