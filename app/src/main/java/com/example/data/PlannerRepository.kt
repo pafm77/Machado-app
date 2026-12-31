@@ -58,17 +58,13 @@ class PlannerRepository(private val db: FirebaseFirestore) {
     fun observeImportantRecords(familyId: String): Flow<List<ImportantRecord>> = observeList(familyId, "important_records")
     fun observeMaintenanceItems(familyId: String): Flow<List<MaintenanceItem>> = observeList(familyId, "maintenance_items")
 
+    // Keep compatibility with the first Web release's legacy profile document.
+    // New profiles use current; legacy data is never deleted or silently migrated.
     fun observeBabyProfile(familyId: String): Flow<BabyProfile?> =
-        fam(familyId).collection("baby_profile").document("current")
-            .snapshots()
-            .map { snap ->
-                if (!snap.exists()) null
-                else snap.toObject(BabyProfile::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
-            }
-            .catch { error ->
-                logIfActive(error, OperationType.GET, "families/$familyId/baby_profile/current")
-                throw error
-            }
+        observeList<BabyProfile>(familyId, "baby_profile").map { profiles ->
+            profiles.firstOrNull { it.id == "current" }
+                ?: profiles.firstOrNull { it.id == "main" }
+        }
 
     fun observeFinanceTargets(familyId: String): Flow<FinanceTargets?> =
         fam(familyId).collection("finance_targets").document("2027")
@@ -787,7 +783,8 @@ class PlannerRepository(private val db: FirebaseFirestore) {
         "families/$familyId/baby_profile/current",
     ) {
         val uid = requireUserId()
-        val ref = fam(familyId).collection("baby_profile").document("current")
+        val current = fam(familyId).collection("baby_profile").document("current")
+        val legacy = fam(familyId).collection("baby_profile").document("main")
         val fields = mapOf(
             "clothingSize" to clothingSize.trim().take(60),
             "diaperSize" to diaperSize.trim().take(60),
@@ -795,16 +792,22 @@ class PlannerRepository(private val db: FirebaseFirestore) {
             "allergiesNotes" to allergiesNotes.trim().take(500),
             "updatedAt" to FieldValue.serverTimestamp(),
         )
-        if (exists) {
-            ref.update(fields).await()
-        } else {
-            ref.set(
-                fields + mapOf(
+        db.runTransaction { transaction ->
+            val currentSnap = transaction.get(current)
+            val legacySnap = transaction.get(legacy)
+            check(!(currentSnap.exists() && legacySnap.exists())) {
+                "Existem dois perfis do bebé. É necessário reconciliá-los antes de editar; nenhum foi alterado."
+            }
+            when {
+                currentSnap.exists() -> transaction.update(current, fields)
+                legacySnap.exists() -> transaction.update(legacy, fields)
+                else -> transaction.set(current, fields + mapOf(
                     "createdByUid" to uid,
                     "createdAt" to FieldValue.serverTimestamp(),
-                ),
-            ).await()
-        }
+                ))
+            }
+            Unit
+        }.await()
     }
 
     suspend fun addBabyChecklistItem(
