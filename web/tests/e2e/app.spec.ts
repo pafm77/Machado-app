@@ -114,12 +114,18 @@ test('percurso completo com os dois membros', async ({ page, browser }) => {
     await add(page, 'despesa', { Artigo: 'Cadeira', 'Valor previsto (€)': '90' });
     await page.getByRole('button', { name: 'Mala' }).click();
     await add(page, 'artigo', { Artigo: 'Fraldas' });
+    await shot(page, 'bebe');
     await page.getByRole('checkbox', { name: 'Pronto: Fraldas' }).click();
     await page.getByRole('button', { name: 'Reiniciar lista' }).click();
     await expect(page.getByRole('checkbox', { name: 'Pronto: Fraldas' })).not.toBeChecked();
   });
 
   await test.step('mais: listas, receitas e revisão', async () => {
+    await tab(page, 'Mais');
+    await shot(page, 'mais');
+    await page.getByRole('button', { name: 'Adição rápida' }).click();
+    await shot(page, 'rapida');
+    await dialog(page).getByRole('button', { name: 'Fechar' }).click();
     await section(page, 'Receitas da família');
     await add(page, 'receita', { Receita: 'Sopa', 'Ingredientes (um por linha)': 'Cenoura\nBatata' });
     await page.getByRole('button', { name: 'Enviar ingredientes para Compras: Sopa' }).click();
@@ -149,6 +155,7 @@ test('percurso completo com os dois membros', async ({ page, browser }) => {
     await dialog(page).getByLabel('O que correu bem?').fill('Dormimos melhor');
     await save(page);
     await expect(page.getByText('Dormimos melhor')).toBeVisible();
+    await shot(page, 'revisao');
   });
 
   let code = '';

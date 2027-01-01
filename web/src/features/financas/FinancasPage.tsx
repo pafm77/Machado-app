@@ -7,7 +7,7 @@ import { useCollection, useFamily } from '../../data/store';
 import { defaultMonth2027, formatDate, monthName, yearMonth } from '../../lib/dates';
 import { formatEur, sum } from '../../lib/money';
 import { EntityDialog, type FieldSpec } from '../../ui/forms';
-import { Card, IconButton, Loaded, PageHeader, Progress, Tabs } from '../../ui/kit';
+import { IconButton, Loaded, PageHeader, Progress, Section, Tabs } from '../../ui/kit';
 import { byDate, meta, RecordSection } from '../../ui/records';
 import { annualCost, financeTotals } from './calc';
 import { MonthlyChart } from './MonthlyChart';
@@ -31,7 +31,7 @@ export default function FinancasPage() {
   const [tab, setTab] = useState<Tab>('metas');
   return (
     <>
-      <PageHeader title="Finanças" subtitle="Plano de 2027, em euros." />
+      <PageHeader eyebrow="Plano de 2027, em euros" title="Finanças" />
       <Tabs label="Secções de finanças" value={tab} onChange={setTab}
         options={[['metas', 'Metas'], ['mensal', 'Mensal'], ['despesas', 'Despesas'], ['contratos', 'Contratos']]} />
       {tab === 'metas' && <Targets />}
@@ -44,7 +44,11 @@ export default function FinancasPage() {
           sort={(a, b) => a.month - b.month}
           render={(e) => ({ title: `${e.title} — ${formatEur(e.amount)}`, meta: meta(monthName(e.month), e.category, e.paid ? 'Pago' : 'Previsto') })}
           header={(items) => (
-            <p>Total <strong>{formatEur(sum(items, (e) => e.amount))}</strong> · Pago {formatEur(sum(items.filter((e) => e.paid), (e) => e.amount))} · Por pagar {formatEur(sum(items.filter((e) => !e.paid), (e) => e.amount))}</p>
+            <div className="stats">
+              {([['Total previsto', items], ['Pago', items.filter((e) => e.paid)], ['Por pagar', items.filter((e) => !e.paid)]] as const).map(([label, list]) => (
+                <div key={label} className="stat"><p>{label}</p><strong>{formatEur(sum([...list], (e) => e.amount))}</strong></div>
+              ))}
+            </div>
           )}
         />
       )}
@@ -56,7 +60,7 @@ export default function FinancasPage() {
             title: `${c.title} — ${formatEur(c.cost)}`,
             meta: meta(CONTRACT_KINDS[c.kind], BILLING[c.billingCycle], c.renewalDate && `Renova a ${formatDate(c.renewalDate)}`, c.notes),
           })}
-          header={(items) => <p>Custo anualizado <strong>{formatEur(annualCost(items))}</strong></p>}
+          header={(items) => <div className="stats"><div className="stat"><p>Custo anualizado <strong>{formatEur(annualCost(items))}</strong></p></div></div>}
         />
       )}
     </>
@@ -73,22 +77,28 @@ function Targets() {
   const totals = financeTotals(data, months.items);
 
   return (
-    <Card title="Metas de 2027" action={<IconButton label="Editar metas" onClick={() => setEditing(true)}><Pencil aria-hidden /></IconButton>}>
+    <Section title="Metas de 2027" action={<IconButton label="Editar metas" onClick={() => setEditing(true)}><Pencil aria-hidden /></IconButton>}>
       <Loaded of={[targets, months]}>
-        <p>Poupança mensal alvo: <strong>{formatEur(data.monthlySaving)}</strong></p>
-        {totals.goals.map((g) => (
-          <div key={g.label}>
-            <h3>{g.label}</h3>
-            <Progress value={g.current} max={g.target} label={g.label} />
-            <p className="muted">{formatEur(g.current)} {g.target > 0 ? `de ${formatEur(g.target)} (${Math.round((g.current / g.target) * 100)}%)` : '· sem meta definida'}</p>
-          </div>
-        ))}
+        <section className="panel">
+          <p className="eyebrow">Poupado este ano</p>
+          <p className="year-figure"><span className="figure">{formatEur(totals.saved)}</span></p>
+          <p className="muted">Poupança mensal alvo: <strong>{formatEur(data.monthlySaving)}</strong></p>
+        </section>
+        <div className="stats">
+          {totals.goals.map((g) => (
+            <div key={g.label} className="stat">
+              <h3>{g.label}</h3>
+              <Progress value={g.current} max={g.target} label={g.label} />
+              <p>{formatEur(g.current)} {g.target > 0 ? `de ${formatEur(g.target)} (${Math.round((g.current / g.target) * 100)}%)` : '· sem meta definida'}</p>
+            </div>
+          ))}
+        </div>
       </Loaded>
       {editing && (
         <EntityDialog name="finance_targets" title="Metas de 2027" fields={targetFields} initial={data}
           onSubmit={(next) => upsert(ctx, 'finance_targets', '2027', next, Boolean(current))} onClose={() => setEditing(false)} />
       )}
-    </Card>
+    </Section>
   );
 }
 
@@ -101,7 +111,7 @@ function Monthly() {
   const target = targets.items.find((t) => t.id === '2027')?.monthlySaving ?? 0;
 
   return (
-    <Card title="Registo mensal">
+    <Section title="Registo mensal">
       <Loaded of={[targets, months]}>
         <MonthlyChart values={byMonth.map((m) => m?.saved ?? 0)} target={target} />
         <ul className="list">
@@ -122,6 +132,6 @@ function Monthly() {
           onSubmit={(data) => upsert(ctx, 'monthly_savings', yearMonth(2027, editing), data, Boolean(byMonth[editing - 1]))}
           onClose={() => setEditing(null)} />
       )}
-    </Card>
+    </Section>
   );
 }

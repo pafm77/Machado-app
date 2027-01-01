@@ -1,12 +1,12 @@
 import { Link, Navigate, useParams } from 'react-router';
-import { BookOpen, CalendarDays, ChevronLeft, ClipboardList, Contact, CookingPot, ListChecks, Settings as Cog, ShoppingCart, Wrench } from 'lucide-react';
+import { BookOpen, CalendarDays, ChevronLeft, ChevronRight, ClipboardList, Contact, CookingPot, ListChecks, Settings as Cog, ShoppingCart, Wrench } from 'lucide-react';
 import { agendaFields, maintenanceFields, recordFields, shoppingFields, taskFields } from '../../data/fields';
 import { patchMany, removeMany } from '../../data/repo';
 import { AGENDA_KINDS, FREQUENCIES, MAINTENANCE_KINDS, RECORD_KINDS, type Item } from '../../data/schema';
 import { useFamily } from '../../data/store';
 import { formatDate } from '../../lib/dates';
 import { formatEur, sum } from '../../lib/money';
-import { Button, Note, PageHeader } from '../../ui/kit';
+import { Button, Note, PageHeader, Section } from '../../ui/kit';
 import { useFeedback } from '../../ui/feedback';
 import { byDate, meta, RecordSection } from '../../ui/records';
 import { Meals } from './Meals';
@@ -14,17 +14,18 @@ import { Recipes } from './Recipes';
 import { Review } from './Review';
 import { Settings } from './Settings';
 
-const SECTIONS = [
-  ['compras', 'Lista de compras', ShoppingCart],
-  ['ementa', 'Ementa semanal', CookingPot],
-  ['receitas', 'Receitas da família', BookOpen],
-  ['tarefas', 'Tarefas da casa', ListChecks],
-  ['agenda', 'Agenda e rede de apoio', CalendarDays],
-  ['contactos', 'Contactos e documentos', Contact],
-  ['manutencao', 'Manutenção carro e casa', Wrench],
-  ['revisao', 'Revisão mensal', ClipboardList],
-  ['definicoes', 'Definições e exportações', Cog],
+const GROUPS = [
+  ['Dia a dia', [
+    ['compras', 'Lista de compras', ShoppingCart], ['ementa', 'Ementa semanal', CookingPot],
+    ['receitas', 'Receitas da família', BookOpen], ['tarefas', 'Tarefas da casa', ListChecks],
+  ]],
+  ['Família', [
+    ['agenda', 'Agenda e rede de apoio', CalendarDays], ['contactos', 'Contactos e documentos', Contact],
+    ['manutencao', 'Manutenção carro e casa', Wrench], ['revisao', 'Revisão mensal', ClipboardList],
+  ]],
+  ['A aplicação', [['definicoes', 'Definições e exportações', Cog]]],
 ] as const;
+const SECTIONS = GROUPS.flatMap(([, items]) => [...items]);
 
 export default function MaisPage() {
   const { section } = useParams();
@@ -32,10 +33,16 @@ export default function MaisPage() {
   if (!section) {
     return (
       <>
-        <PageHeader title="Mais" />
-        <ul className="menu">
-          {SECTIONS.map(([path, label, Icon]) => <li key={path}><Link to={`/mais/${path}`}><Icon aria-hidden />{label}</Link></li>)}
-        </ul>
+        <PageHeader eyebrow="Organização da casa" title="Mais" />
+        {GROUPS.map(([group, items]) => (
+          <Section key={group} title={group}>
+            <ul className="menu">
+              {items.map(([path, label, Icon]) => (
+                <li key={path}><Link to={`/mais/${path}`}><Icon aria-hidden size={22} /><span>{label}</span><ChevronRight aria-hidden size={18} /></Link></li>
+              ))}
+            </ul>
+          </Section>
+        ))}
       </>
     );
   }
@@ -44,7 +51,7 @@ export default function MaisPage() {
 
   return (
     <>
-      <PageHeader title={found[1]} back={<Link to="/mais" className="btn btn-secondary"><ChevronLeft aria-hidden size={18} /> Mais</Link>} />
+      <PageHeader title={found[1]} back={<Link to="/mais" className="btn back"><ChevronLeft aria-hidden size={18} /> Mais</Link>} />
       {section === 'compras' && (
         <RecordSection
           title="Compras" name="shopping" noun="artigo" fields={shoppingFields} empty="A lista está vazia."
@@ -89,7 +96,7 @@ export default function MaisPage() {
           toggle={{ field: 'completed', label: 'Concluir' }}
           sort={(a, b) => Number(a.completed) - Number(b.completed) || byDate<typeof a>((m) => m.dueDate)(a, b)}
           render={(m) => ({ title: m.title, meta: meta(MAINTENANCE_KINDS[m.kind], m.dueDate && formatDate(m.dueDate), m.estimatedCost > 0 && formatEur(m.estimatedCost), m.notes) })}
-          header={(items) => <p>Custo estimado pendente: <strong>{formatEur(sum(items.filter((m) => !m.completed), (m) => m.estimatedCost))}</strong></p>}
+          header={(items) => <div className="stats"><div className="stat"><p>Custo estimado pendente</p><strong>{formatEur(sum(items.filter((m) => !m.completed), (m) => m.estimatedCost))}</strong></div></div>}
         />
       )}
       {section === 'revisao' && <Review />}

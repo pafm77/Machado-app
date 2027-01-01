@@ -7,7 +7,7 @@ import { useCollection, useFamily } from '../../data/store';
 import { defaultMonth2027, formatDate, monthName } from '../../lib/dates';
 import { formatEur, sum } from '../../lib/money';
 import { EntityDialog } from '../../ui/forms';
-import { Button, Card, IconButton, Loaded, Note, PageHeader, Tabs } from '../../ui/kit';
+import { Button, IconButton, Loaded, Note, PageHeader, Section, Tabs } from '../../ui/kit';
 import { useFeedback } from '../../ui/feedback';
 import { byDate, meta, RecordSection } from '../../ui/records';
 import { pickBabyProfile } from './profile';
@@ -21,7 +21,7 @@ export default function BebePage() {
 
   return (
     <>
-      <PageHeader title={family.babyName || 'Bebé'} subtitle="Dos 3 aos 15 meses em 2027." />
+      <PageHeader eyebrow="Dos 3 aos 15 meses em 2027" title={family.babyName || 'Bebé'} />
       <Tabs label="Secções da bebé" value={tab} onChange={setTab}
         options={[['perfil', 'Perfil'], ['saude', 'Saúde'], ['memorias', 'Memórias'], ['despesas', 'Despesas'], ['mala', 'Mala']]} />
       {tab === 'perfil' && <Profile />}
@@ -75,12 +75,18 @@ function ExpenseSummary({ items }: { items: Item<'baby_expenses'>[] }) {
   const months = [...new Set(items.map((i) => i.month))].sort((a, b) => a - b);
   const total = (list: Item<'baby_expenses'>[]) => formatEur(sum(list, (e) => e.amount));
   return (
-    <>
+    <div className="stats">
       {months.map((m) => {
         const list = items.filter((i) => i.month === m);
-        return <p key={m}><strong>{monthName(m)}</strong>: previsto {total(list)} · comprado {total(list.filter((i) => i.purchased))}</p>;
+        return (
+          <div key={m} className="stat">
+            <h3>{monthName(m)}</h3>
+            <p>Previsto {total(list)}</p>
+            <p>Comprado {total(list.filter((i) => i.purchased))}</p>
+          </div>
+        );
       })}
-    </>
+    </div>
   );
 }
 
@@ -103,13 +109,13 @@ function Profile() {
   return (
     <>
       <Note>Este perfil não substitui o Boletim de Saúde Infantil e Juvenil.</Note>
-      <Card title="Perfil" action={<IconButton label="Editar perfil" onClick={() => setEditing(true)}><Pencil aria-hidden /></IconButton>}>
+      <Section title="Perfil" action={<IconButton label="Editar perfil" onClick={() => setEditing(true)}><Pencil aria-hidden /></IconButton>}>
         <Loaded of={[snapshot]}>
-          <dl>
+          <dl className="stats">
             {babyProfileFields.map((f) => (
-              <div key={f.name}>
+              <div key={f.name} className="stat">
                 <dt className="muted">{f.label}</dt>
-                <dd style={{ margin: '0 0 .75rem', whiteSpace: 'pre-wrap' }}>{data[f.name as keyof typeof data] || '—'}</dd>
+                <dd style={{ margin: 0, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{data[f.name as keyof typeof data] || '—'}</dd>
               </div>
             ))}
           </dl>
@@ -118,7 +124,7 @@ function Profile() {
           <EntityDialog name="baby_profile" title="Perfil da bebé" fields={babyProfileFields} initial={data ?? defaults.baby_profile}
             onSubmit={(next) => upsert(ctx, 'baby_profile', 'current', next, hasCurrent)} onClose={() => setEditing(false)} />
         )}
-      </Card>
+      </Section>
     </>
   );
 }

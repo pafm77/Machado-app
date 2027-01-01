@@ -1,16 +1,17 @@
 import { useState } from 'react';
-import { Plus } from 'lucide-react';
+import { Bell, ChevronRight, Heart, Plus, ShoppingCart, Wallet, type LucideIcon } from 'lucide-react';
 import { bigExpenseFields, memoryFields, reminderFields, shoppingFields } from '../data/fields';
 import { create } from '../data/repo';
 import { defaults, type CollectionName } from '../data/schema';
 import { useFamily } from '../data/store';
 import { defaultMonth2027 } from '../lib/dates';
 import { EntityDialog } from '../ui/forms';
-import { Button, Dialog } from '../ui/kit';
+import { Dialog } from '../ui/kit';
 
 type Kind = 'reminders' | 'shopping' | 'baby_memories' | 'big_expenses';
-const KINDS: [Kind, string][] = [
-  ['reminders', 'Lembrete'], ['shopping', 'Item de compras'], ['baby_memories', 'Memória da bebé'], ['big_expenses', 'Grande despesa'],
+const KINDS: [Kind, string, LucideIcon][] = [
+  ['reminders', 'Lembrete', Bell], ['shopping', 'Item de compras', ShoppingCart],
+  ['baby_memories', 'Memória da bebé', Heart], ['big_expenses', 'Grande despesa', Wallet],
 ];
 
 export function QuickAdd() {
@@ -29,9 +30,11 @@ export function QuickAdd() {
       <button type="button" className="fab no-print" aria-label="Adição rápida" onClick={() => setOpen(true)}><Plus aria-hidden size={28} /></button>
       {open && !kind && (
         <Dialog title="Adicionar" onClose={close}>
-          <div className="menu">
-            {KINDS.map(([key, label]) => <Button key={key} variant="secondary" onClick={() => setKind(key)}>{label}</Button>)}
-          </div>
+          <ul className="menu">
+            {KINDS.map(([key, label, Icon]) => (
+              <li key={key}><button type="button" onClick={() => setKind(key)}><Icon aria-hidden /><span>{label}</span><ChevronRight aria-hidden size={18} /></button></li>
+            ))}
+          </ul>
         </Dialog>
       )}
       {kind === 'reminders' && form('reminders', 'Novo lembrete', reminderFields(ownerOptions), defaults.reminders)}

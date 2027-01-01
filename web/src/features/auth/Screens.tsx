@@ -4,7 +4,7 @@ import { createFamily, joinFamily, normalizeCode, type Member } from '../../data
 import { firebase, signInWithGoogle, signOutAndClear } from '../../data/firebase';
 import { loadPin, requestPinReset, verifyPin } from '../../lib/pin';
 import { Field } from '../../ui/forms';
-import { Button, Card, Tabs } from '../../ui/kit';
+import { Button, Tabs } from '../../ui/kit';
 import { useFeedback } from '../../ui/feedback';
 
 export function Centered({ children }: { children: ReactNode }) {
@@ -28,8 +28,9 @@ export function Login() {
   };
   return (
     <Centered>
+      <p className="eyebrow">Planeador privado · 2027</p>
       <h1>Machado's Family</h1>
-      <p className="muted">O vosso 2027, num só lugar.</p>
+      <p className="muted">O vosso ano, num só lugar.</p>
       <Button disabled={busy} onClick={login}>Entrar com Google</Button>
     </Centered>
   );
@@ -65,14 +66,14 @@ export function FamilySetup({ member, googleName }: { member: Member; googleName
       <h1>A vossa família</h1>
       <p className="muted">Privada, para duas pessoas.</p>
       <Tabs label="Criar ou entrar" value={mode} onChange={setMode} options={[['criar', 'Criar família'], ['entrar', 'Tenho um código']]} />
-      <Card>
+      <div className="panel">
         <form onSubmit={submit}>
           {mode === 'criar' ? text('Nome da família', familyName, setFamilyName, 60) : text('Código de convite (8 caracteres)', code, (v) => setCode(normalizeCode(v).slice(0, 8)), 16)}
           {text('O meu nome', myName, setMyName, 80)}
           {mode === 'criar' && text('Nome ou alcunha da bebé (opcional)', babyName, setBabyName, 60)}
           <Button type="submit" disabled={busy}>{mode === 'criar' ? 'Criar' : 'Entrar'}</Button>
         </form>
-      </Card>
+      </div>
       <Button variant="secondary" onClick={() => signOutAndClear().catch(fail)}>Usar outra conta</Button>
     </Centered>
   );
@@ -118,14 +119,14 @@ export function PinLock({ uid, onUnlock }: { uid: string; onUnlock: () => void }
   return (
     <Centered>
       <h1>Desbloquear</h1>
-      <Card>
+      <div className="panel">
         <form onSubmit={submit}>
           <Field label="Telemóvel (+351)">{(id) => <input id={id} type="tel" autoComplete="tel-national" value={phone} onChange={(e) => setPhone(e.target.value)} />}</Field>
           <Field label="PIN de 4 dígitos">{(id) => <input id={id} type="password" inputMode="numeric" autoComplete="off" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 4))} />}</Field>
           <p role="alert">{wait > 0 ? `Demasiadas tentativas. Espera ${wait} s.` : message}</p>
           <Button type="submit" disabled={busy || wait > 0 || pin.length !== 4}>Desbloquear</Button>
         </form>
-      </Card>
+      </div>
       <Button variant="secondary" onClick={forgot}>Esqueci o PIN · Entrar com Google</Button>
     </Centered>
   );

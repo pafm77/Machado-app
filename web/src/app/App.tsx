@@ -87,7 +87,7 @@ function Shell() {
   useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
   return (
     <div className="shell">
-      {!online && <div className="offline" role="status">Sem ligação. As alterações sincronizam quando voltar a rede.</div>}
+      {!online && <div className="banner" role="status">Sem ligação. As alterações sincronizam quando voltar a rede.</div>}
       <main className="content">
         <Suspense fallback={<p className="muted" role="status">A carregar…</p>}>
           <Routes>
@@ -102,7 +102,8 @@ function Shell() {
       </main>
       <QuickAdd />
       <nav className="nav" aria-label="Separadores">
-        {TABS.map(([to, label, Icon]) => <NavLink key={to} to={to} end={to === '/'}><Icon aria-hidden size={22} />{label}</NavLink>)}
+        <span className="brand" aria-hidden="true">Machado's Family</span>
+        {TABS.map(([to, label, Icon]) => <NavLink key={to} to={to} end={to === '/'}><i><Icon aria-hidden size={22} /></i>{label}</NavLink>)}
       </nav>
     </div>
   );
@@ -123,7 +124,7 @@ function UpdateBanner() {
   const { needRefresh: [needRefresh], updateServiceWorker } = useRegisterSW();
   if (!needRefresh) return null;
   return (
-    <div className="offline">
+    <div className="banner">
       Há uma versão nova. <Button variant="secondary" onClick={() => updateServiceWorker(true)}>Atualizar</Button>
     </div>
   );

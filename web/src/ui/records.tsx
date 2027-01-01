@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from 'react';
-import { Plus } from 'lucide-react';
+import { Inbox, Plus } from 'lucide-react';
 import { defaults, type CollectionName, type Data, type Item } from '../data/schema';
 import { create, patch, remove, update } from '../data/repo';
 import { useCollection, useFamily } from '../data/store';
-import { Card, Check48, IconButton, Loaded } from './kit';
+import { Button, Check48, Empty, Loaded, Section } from './kit';
 import { EntityDialog, type FieldSpec } from './forms';
 import { useFeedback } from './feedback';
 
@@ -15,7 +15,7 @@ export interface RecordConfig<N extends CollectionName> {
   blank?: Partial<Data<N>>;
   sort?: (a: Item<N>, b: Item<N>) => number;
   filter?: (item: Item<N>) => boolean;
-  render: (item: Item<N>) => { title: ReactNode; meta?: ReactNode };
+  render: (item: Item<N>) => { title: ReactNode; meta?: ReactNode; lead?: ReactNode };
   toggle?: { field: keyof Data<N> & string; label: string };
   extra?: (item: Item<N>) => ReactNode;
 }
@@ -30,10 +30,18 @@ export function RecordSection<N extends CollectionName>({
   const [editing, setEditing] = useState<Item<N> | 'new' | null>(null);
   const items = snapshot.items.filter(filter ?? (() => true));
   if (sort) items.sort(sort);
+  const isEmpty = !snapshot.loading && !snapshot.error && items.length === 0;
+
+  // Há sempre um único botão para adicionar: no cabeçalho ou, com a lista vazia, no centro.
+  const add = (variant: 'primary' | 'secondary') => (
+    <Button variant={variant} aria-label={`Adicionar ${noun}`} onClick={() => setEditing('new')}>
+      <Plus aria-hidden size={18} /> Adicionar
+    </Button>
+  );
 
   return (
-    <Card title={title} action={<IconButton label={`Adicionar ${noun}`} onClick={() => setEditing('new')}><Plus aria-hidden /></IconButton>}>
-      <Loaded of={[snapshot]} empty={items.length === 0 && empty}>
+    <Section title={title} action={isEmpty ? undefined : add('secondary')}>
+      <Loaded of={[snapshot]} empty={isEmpty && <Empty icon={<Inbox aria-hidden className="mark" size={32} />} action={add('primary')}>{empty}</Empty>}>
         {header?.(items)}
         <ul className="list">
           {items.map((item) => {
@@ -47,6 +55,7 @@ export function RecordSection<N extends CollectionName>({
                     onChange={() => run(patch(ctx, name, item.id, { [toggle.field]: !done } as Partial<Data<N>>))}
                   />
                 )}
+                {view.lead}
                 <button type="button" className="row" onClick={() => setEditing(item)}>
                   <span>{view.title}</span>
                   {view.meta && <small>{view.meta}</small>}
@@ -56,7 +65,7 @@ export function RecordSection<N extends CollectionName>({
             );
           })}
         </ul>
-        {footer?.(items)}
+        {footer && <div className="row-actions">{footer(items)}</div>}
       </Loaded>
       {editing && (
         <EntityDialog
@@ -68,7 +77,7 @@ export function RecordSection<N extends CollectionName>({
           onClose={() => setEditing(null)}
         />
       )}
-    </Card>
+    </Section>
   );
 }
 

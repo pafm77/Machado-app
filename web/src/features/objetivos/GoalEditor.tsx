@@ -41,7 +41,7 @@ export function GoalEditor({ goal, initial, onClose }: { goal?: Item<'goals'>; i
       onDelete={goal ? () => remove(ctx, 'goals', goal.id) : undefined}
       onClose={onClose}
     >
-      <fieldset className="card">
+      <fieldset>
         <legend>Subtarefas</legend>
         <ul className="list">
           {subtasks.map((s) => (
@@ -52,7 +52,7 @@ export function GoalEditor({ goal, initial, onClose }: { goal?: Item<'goals'>; i
             </li>
           ))}
         </ul>
-        <div className="date-input">
+        <div className="inline">
           <input
             aria-label="Nova subtarefa" placeholder="Nova subtarefa" value={title} maxLength={100}
             onChange={(e) => setTitle(e.target.value)}

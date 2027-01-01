@@ -4,7 +4,7 @@ import { upsert } from '../../data/repo';
 import { defaults } from '../../data/schema';
 import { useCollection, useFamily } from '../../data/store';
 import { EntityDialog } from '../../ui/forms';
-import { Card, IconButton, Loaded } from '../../ui/kit';
+import { IconButton, Loaded, Section } from '../../ui/kit';
 import { WEEK } from './week';
 
 export function Meals() {
@@ -13,7 +13,7 @@ export function Meals() {
   const [editing, setEditing] = useState<number | null>(null);
   const find = (index: number) => meals.items.find((m) => m.id === WEEK[index][0]);
   return (
-    <Card>
+    <Section>
       <Loaded of={[meals]}>
         <ul className="list">
           {WEEK.map(([key, label], i) => (
@@ -35,6 +35,6 @@ export function Meals() {
           onSubmit={(data) => upsert(ctx, 'meals', WEEK[editing][0], { ...data, dayIndex: editing }, Boolean(find(editing)))}
           onClose={() => setEditing(null)} />
       )}
-    </Card>
+    </Section>
   );
 }

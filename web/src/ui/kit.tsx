@@ -16,16 +16,17 @@ export function IconButton({ label, className = '', ...props }: ButtonHTMLAttrib
 export function Check48({ checked, label, onChange }: { checked: boolean; label: string; onChange: () => void }) {
   return (
     <button type="button" role="checkbox" aria-checked={checked} aria-label={label} className="check" onClick={onChange}>
-      <span>{checked && <Check aria-hidden size={16} strokeWidth={3} />}</span>
+      <span>{checked && <Check aria-hidden size={15} strokeWidth={3} />}</span>
     </button>
   );
 }
 
-export function Card({ title, action, children }: { title?: ReactNode; action?: ReactNode; children: ReactNode }) {
+/** Secção aberta, separada por uma linha fina; `panel` destaca-a numa caixa. */
+export function Section({ title, action, panel, children }: { title?: ReactNode; action?: ReactNode; panel?: boolean; children: ReactNode }) {
   return (
-    <section className="card">
+    <section className={panel ? 'panel' : 'section'}>
       {(title || action) && (
-        <header className="card-head">
+        <header className="section-head">
           {title ? <h2>{title}</h2> : <span />}
           {action}
         </header>
@@ -35,12 +36,13 @@ export function Card({ title, action, children }: { title?: ReactNode; action?: 
   );
 }
 
-export function PageHeader({ title, subtitle, back }: { title: string; subtitle?: string; back?: ReactNode }) {
+export function PageHeader({ eyebrow, title, subtitle, back }: { eyebrow?: string; title: string; subtitle?: string; back?: ReactNode }) {
   return (
     <header className="page-head">
       {back}
+      {eyebrow && <p className="eyebrow">{eyebrow}</p>}
       <h1>{title}</h1>
-      {subtitle && <p className="muted">{subtitle}</p>}
+      {subtitle && <p>{subtitle}</p>}
     </header>
   );
 }
@@ -53,6 +55,16 @@ export const Badge = ({ children, strong }: { children: ReactNode; strong?: bool
   <span className={strong ? 'badge badge-strong' : 'badge'}>{children}</span>
 );
 
+export function Empty({ icon, children, action }: { icon?: ReactNode; children: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="empty">
+      {icon}
+      <p>{children}</p>
+      {action}
+    </div>
+  );
+}
+
 export function Progress({ value, max, label }: { value: number; max: number; label: string }) {
   const percent = max > 0 ? Math.min(100, Math.round((value / max) * 100)) : 0;
   return (
@@ -63,13 +75,11 @@ export function Progress({ value, max, label }: { value: number; max: number; la
 }
 
 /** Mostra "a carregar", erro ou vazio; caso contrário, o conteúdo. */
-export function Loaded({ of, empty, children }: {
-  of: Snapshot<CollectionName>[]; empty?: string | false; children: ReactNode;
-}) {
+export function Loaded({ of, empty, children }: { of: Snapshot<CollectionName>[]; empty?: ReactNode; children: ReactNode }) {
   if (of.some((s) => s.loading)) return <p className="muted" role="status">A carregar…</p>;
   const error = of.find((s) => s.error)?.error;
   if (error) return <Note>{error}</Note>;
-  if (empty) return <p className="empty">{empty}</p>;
+  if (empty) return typeof empty === 'string' ? <Empty>{empty}</Empty> : <>{empty}</>;
   return <>{children}</>;
 }
 
@@ -77,7 +87,7 @@ export function Tabs<T extends string | number>({ value, options, onChange, labe
   value: T; options: readonly (readonly [T, string])[]; onChange: (value: T) => void; label: string;
 }) {
   return (
-    <div className="tabs" role="group" aria-label={label}>
+    <div className={options.length > 6 ? 'tabs tabs-grid' : 'tabs'} role="group" aria-label={label}>
       {options.map(([key, text]) => (
         <button key={key} type="button" aria-pressed={key === value} onClick={() => onChange(key)}>{text}</button>
       ))}
@@ -85,6 +95,7 @@ export function Tabs<T extends string | number>({ value, options, onChange, labe
   );
 }
 
+/** Painel modal nativo: prende o foco, fecha com Esc e devolve o foco a quem o abriu. */
 export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -95,7 +106,7 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
   }, []);
   return (
     <dialog ref={ref} aria-labelledby={titleId} onCancel={(e) => { e.preventDefault(); onClose(); }}>
-      <header className="card-head">
+      <header className="sheet-head">
         <h2 id={titleId}>{title}</h2>
         <IconButton label="Fechar" onClick={onClose}><X aria-hidden /></IconButton>
       </header>

@@ -11,7 +11,7 @@ import { download } from '../../lib/download';
 import { toIcs } from '../../lib/ics';
 import { clearPin, enablePin, loadPin, verifyPin } from '../../lib/pin';
 import { Field } from '../../ui/forms';
-import { Button, Card, Dialog } from '../../ui/kit';
+import { Button, Dialog, Section } from '../../ui/kit';
 import { useFeedback } from '../../ui/feedback';
 import { calendarEvents } from './calendar';
 import { buildReport, reportToRows } from './report';
@@ -23,7 +23,7 @@ export function Settings() {
       <FamilyCard />
       <InviteCard />
       <PinCard />
-      <Card title="Aparência"><p>Tema <strong>Monochrome Dark</strong>, permanente.</p></Card>
+      <Section title="Aparência"><p>Tema <strong>Monochrome Dark</strong>, permanente.</p></Section>
       <ExportCard />
       <InstallCard />
       <LogoutCard />
@@ -47,7 +47,7 @@ function FamilyCard() {
   };
 
   return (
-    <Card title="Família" action={<Button variant="secondary" onClick={open}>Editar</Button>}>
+    <Section title="Família" action={<Button variant="secondary" onClick={open}>Editar</Button>}>
       <p><strong>{family.name}</strong></p>
       <p className="muted">Membros {family.memberUids.length}/2: {[family.ownerName, family.partnerName].filter(Boolean).join(' e ')}</p>
       {family.babyName && <p className="muted">Bebé: {family.babyName}</p>}
@@ -64,7 +64,7 @@ function FamilyCard() {
           </form>
         </Dialog>
       )}
-    </Card>
+    </Section>
   );
 }
 
@@ -96,7 +96,7 @@ function InviteCard() {
   };
 
   return (
-    <Card title="Convite">
+    <Section title="Convite">
       <p className="muted">Código de utilização única para a segunda pessoa.</p>
       {invite ? (
         <>
@@ -107,7 +107,7 @@ function InviteCard() {
           </div>
         </>
       ) : <Button disabled={busy} onClick={generate}>Gerar código</Button>}
-    </Card>
+    </Section>
   );
 }
 
@@ -145,7 +145,7 @@ function PinCard() {
   const digits = (set: (v: string) => void) => (e: { target: { value: string } }) => set(e.target.value.replace(/\D/g, '').slice(0, 4));
 
   return (
-    <Card title="Bloqueio por PIN">
+    <Section title="Bloqueio por PIN">
       <p>{state.enabled ? 'Ativo neste dispositivo.' : 'Desativado.'}</p>
       <p className="muted">Pede o telemóvel e o PIN ao abrir a app e após 5 minutos em segundo plano. É um bloqueio de ecrã: não cifra os dados do dispositivo.</p>
       <div className="row-actions">
@@ -173,7 +173,7 @@ function PinCard() {
           </form>
         </Dialog>
       )}
-    </Card>
+    </Section>
   );
 }
 
@@ -192,22 +192,22 @@ function ExportCard() {
     notify(`Calendário com ${events.length} evento(s) exportado.`);
   };
   return (
-    <Card title="Exportar">
+    <Section title="Exportar">
       <p className="muted">O CSV abre no Excel ou no Sheets. O ficheiro .ics junta lembretes e datas ao calendário do telemóvel, que trata dos alertas. Contém os dados da família: guarda-o com cuidado.</p>
       <div className="row-actions">
         <Button variant="secondary" disabled={!ready} onClick={csv}><Download aria-hidden size={18} /> CSV</Button>
         <Button variant="secondary" disabled={!ready} onClick={ics}><Download aria-hidden size={18} /> Calendário .ics</Button>
         <Link className="btn btn-secondary" to="/retrospetiva">Retrospetiva 2027 (PDF)</Link>
       </div>
-    </Card>
+    </Section>
   );
 }
 
 const InstallCard = () => (
-  <Card title="Instalar no telemóvel">
+  <Section title="Instalar no telemóvel">
     <p><strong>Android (Chrome):</strong> menu ⋮ → “Instalar aplicação” ou “Adicionar ao ecrã principal”.</p>
     <p><strong>iPhone (Safari):</strong> botão Partilhar → “Adicionar ao ecrã principal”.</p>
-  </Card>
+  </Section>
 );
 
 function LogoutCard() {
@@ -223,5 +223,5 @@ function LogoutCard() {
       fail(error);
     }
   };
-  return <Card><Button variant="secondary" onClick={logout}><LogOut aria-hidden size={18} /> Terminar sessão</Button></Card>;
+  return <Section><Button variant="secondary" onClick={logout}><LogOut aria-hidden size={18} /> Terminar sessão</Button></Section>;
 }
