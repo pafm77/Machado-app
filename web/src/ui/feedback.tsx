@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
 import { CircleAlert, CircleCheck, X } from 'lucide-react';
-import { Button, Dialog, IconButton } from './kit';
+import { Button, Dialog, HoldButton, IconButton } from './kit';
 
 interface Toast { id: number; text: string; error: boolean }
 interface ConfirmOptions { title: string; message: string; action: string }
@@ -72,7 +72,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
           <p>{pending.message}</p>
           <div className="actions">
             <Button variant="secondary" onClick={() => answer(false)}>Cancelar</Button>
-            <Button onClick={() => answer(true)}>{pending.action}</Button>
+            <HoldButton onConfirm={() => answer(true)}>{pending.action}</HoldButton>
           </div>
         </Dialog>
       )}

@@ -16,10 +16,16 @@
     <title>Machado's Family</title>
     <style>
       html, body { background: #141414; color: #e5e5e5; margin: 0; }
+      .boot { max-width: 44rem; margin: 0 auto; padding: 2rem 1.5rem; }
+      .boot i { display: block; height: 64px; margin-bottom: 1rem; border-radius: 20px; background: #1e1e1e; animation: boot 1.2s ease-in-out infinite alternate; }
+      .boot i:first-child { width: 55%; height: 40px; }
+      .boot i:nth-child(2) { height: 200px; }
+      @keyframes boot { to { background: #292929; } }
+      @media (prefers-reduced-motion: reduce) { .boot i { animation: none; } }
     </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div class="boot" role="status" aria-label="A carregar…"><i></i><i></i><i></i><i></i></div></div>
     <noscript>Esta aplicação precisa de JavaScript.</noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>

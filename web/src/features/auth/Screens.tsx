@@ -31,7 +31,7 @@ export function Login() {
       <p className="eyebrow">Planeador privado · 2027</p>
       <h1>Machado's Family</h1>
       <p className="muted">O vosso ano, num só lugar.</p>
-      <Button disabled={busy} onClick={login}>Entrar com Google</Button>
+      <Button busy={busy} onClick={login}>Entrar com Google</Button>
     </Centered>
   );
 }
@@ -71,7 +71,7 @@ export function FamilySetup({ member, googleName }: { member: Member; googleName
           {mode === 'criar' ? text('Nome da família', familyName, setFamilyName, 60) : text('Código de convite (8 caracteres)', code, (v) => setCode(normalizeCode(v).slice(0, 8)), 16)}
           {text('O meu nome', myName, setMyName, 80)}
           {mode === 'criar' && text('Nome ou alcunha da bebé (opcional)', babyName, setBabyName, 60)}
-          <Button type="submit" disabled={busy}>{mode === 'criar' ? 'Criar' : 'Entrar'}</Button>
+          <Button type="submit" busy={busy}>{mode === 'criar' ? 'Criar' : 'Entrar'}</Button>
         </form>
       </div>
       <Button variant="secondary" onClick={() => signOutAndClear().catch(fail)}>Usar outra conta</Button>
@@ -124,7 +124,7 @@ export function PinLock({ uid, onUnlock }: { uid: string; onUnlock: () => void }
           <Field label="Telemóvel (+351)">{(id) => <input id={id} type="tel" autoComplete="tel-national" value={phone} onChange={(e) => setPhone(e.target.value)} />}</Field>
           <Field label="PIN de 4 dígitos">{(id) => <input id={id} type="password" inputMode="numeric" autoComplete="off" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 4))} />}</Field>
           <p role="alert">{wait > 0 ? `Demasiadas tentativas. Espera ${wait} s.` : message}</p>
-          <Button type="submit" disabled={busy || wait > 0 || pin.length !== 4}>Desbloquear</Button>
+          <Button type="submit" busy={busy} disabled={wait > 0 || pin.length !== 4}>Desbloquear</Button>
         </form>
       </div>
       <Button variant="secondary" onClick={forgot}>Esqueci o PIN · Entrar com Google</Button>

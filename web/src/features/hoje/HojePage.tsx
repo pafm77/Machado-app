@@ -49,6 +49,11 @@ function YearPanel({ today, events }: { today: string; events: HorizonEvent[] })
   );
 }
 
+function stepsLeft(subtasks: { done: boolean }[]) {
+  const left = subtasks.filter((s) => !s.done).length;
+  return left === 0 ? '' : left === 1 ? 'Falta 1 passo' : `Faltam ${left} passos`;
+}
+
 export default function HojePage() {
   const { family, ownerLabel, ownerOptions } = useFamily();
   const goals = useCollection('goals');
@@ -99,7 +104,7 @@ export default function HojePage() {
                 <Link to={`/objetivos/${g.area}`} className="row">
                   <span>{g.title}</span>
                   <Progress value={g.progress} max={100} label={`Progresso de ${g.title}`} />
-                  <small>{g.progress}% · {ownerLabel(g.owner)}</small>
+                  <small>{meta(`${g.progress}%`, stepsLeft(g.subtasks), ownerLabel(g.owner))}</small>
                 </Link>
                 <ChevronRight aria-hidden size={18} className="muted" />
               </li>

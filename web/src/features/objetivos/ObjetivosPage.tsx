@@ -54,7 +54,7 @@ function AreaView({ areaId }: { areaId: string }) {
   const goals = useCollection('goals');
   const templates = useCollection('suggestion_templates');
   const { ctx, ownerLabel } = useFamily();
-  const { run } = useFeedback();
+  const { run, notify } = useFeedback();
   const [editing, setEditing] = useState<Editing>(null);
   if (!area) return <Navigate to="/objetivos" replace />;
 
@@ -88,6 +88,7 @@ function AreaView({ areaId }: { areaId: string }) {
                       <Check48 checked={s.done} label={`Concluir subtarefa: ${s.title}`} onChange={() => {
                         const next = toggleSubtask(g, s.id);
                         run(patch(ctx, 'goals', g.id, { subtasks: next.subtasks, progress: next.progress, status: next.status }));
+                        if (next.status === 'COMPLETED' && g.status !== 'COMPLETED') notify(`Objetivo concluído: ${g.title}. Muito bem!`);
                       }} />
                       <small>{s.title}</small>
                     </span>

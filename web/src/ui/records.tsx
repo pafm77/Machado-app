@@ -3,7 +3,8 @@ import { Inbox, Plus } from 'lucide-react';
 import { defaults, type CollectionName, type Data, type Item } from '../data/schema';
 import { create, patch, remove, update } from '../data/repo';
 import { useCollection, useFamily } from '../data/store';
-import { Button, Check48, Empty, Loaded, Section } from './kit';
+import { matches } from '../lib/search';
+import { Button, Check48, Empty, Loaded, SearchBox, Section } from './kit';
 import { EntityDialog, type FieldSpec } from './forms';
 import { useFeedback } from './feedback';
 
@@ -28,8 +29,13 @@ export function RecordSection<N extends CollectionName>({
   const { ctx } = useFamily();
   const { run } = useFeedback();
   const [editing, setEditing] = useState<Item<N> | 'new' | null>(null);
+  const [query, setQuery] = useState('');
   const items = snapshot.items.filter(filter ?? (() => true));
   if (sort) items.sort(sort);
+  const found = !query.trim() ? items : items.filter((item) => {
+    const view = render(item);
+    return matches([view.title, view.meta].filter((part) => typeof part === 'string').join(' '), query);
+  });
   const isEmpty = !snapshot.loading && !snapshot.error && items.length === 0;
 
   // Há sempre um único botão para adicionar: no cabeçalho ou, com a lista vazia, no centro.
@@ -40,11 +46,16 @@ export function RecordSection<N extends CollectionName>({
   );
 
   return (
-    <Section title={title} action={isEmpty ? undefined : add('secondary')}>
+    <Section title={title} action={isEmpty ? undefined : (
+      <div className="head-actions">
+        {(items.length > 5 || query) && <SearchBox value={query} onChange={setQuery} label={`Pesquisar: ${title}`} />}
+        {add('secondary')}
+      </div>
+    )}>
       <Loaded of={[snapshot]} empty={isEmpty && <Empty icon={<Inbox aria-hidden className="mark" size={32} />} action={add('primary')}>{empty}</Empty>}>
         {header?.(items)}
         <ul className="list">
-          {items.map((item) => {
+          {found.map((item) => {
             const view = render(item);
             const done = toggle ? Boolean(item[toggle.field]) : false;
             return (
@@ -65,6 +76,7 @@ export function RecordSection<N extends CollectionName>({
             );
           })}
         </ul>
+        {!found.length && query && <p className="muted" role="status">Nada encontrado para “{query}”.</p>}
         {footer && <div className="row-actions">{footer(items)}</div>}
       </Loaded>
       {editing && (

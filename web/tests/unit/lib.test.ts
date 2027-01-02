@@ -1,3 +1,4 @@
+import { matches } from '../../src/lib/search';
 import { describe, expect, it } from 'vitest';
 import { financeTotals } from '../../src/features/financas/calc';
 import { pickBabyProfile } from '../../src/features/bebe/profile';
@@ -113,5 +114,12 @@ describe('regras de negócio', () => {
   });
   it('11 áreas numeradas de 01 a 11', () => {
     expect(AREAS.map((a) => a.number)).toEqual(['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11']);
+  });
+});
+
+describe('pesquisa', () => {
+  it('ignora maiúsculas e acentos e exige todas as palavras', () => {
+    expect(matches('Maçãs Gala 2 kg', 'macas gala')).toBe(true);
+    expect(matches('Maçãs Gala', 'macas pera')).toBe(false);
   });
 });

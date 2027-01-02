@@ -123,7 +123,7 @@ export function EntityDialog<N extends CollectionName>({ name, title, fields, in
   return (
     <Dialog title={title} onClose={onClose}>
       <form ref={form} onSubmit={submit} noValidate>
-        {fields.filter((f) => !f.hidden).map((f) => f.type === 'checkbox' ? (
+        {fields.filter((f) => !f.hidden).map((f) => { const control = f.type === 'checkbox' ? (
           <label key={f.name} className="toggle">
             <input type="checkbox" checked={Boolean(draft[f.name])} onChange={(e) => set(f.name, e.target.checked)} />
             {f.label}
@@ -149,7 +149,12 @@ export function EntityDialog<N extends CollectionName>({ name, title, fields, in
               );
             }}
           </Field>
-        ))}
+        );
+          // Campos de notas vazios ficam recolhidos (revelação progressiva).
+          return f.name === 'notes' && !(initial as Draft)[f.name] && !errors[f.name]
+            ? <details key={f.name} className="more-fields"><summary>Acrescentar notas</summary>{control}</details>
+            : control;
+        })}
         {errors.subtasks && <p role="alert">{errors.subtasks}</p>}
         {children}
         <div className="actions">

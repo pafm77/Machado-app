@@ -137,8 +137,16 @@ test('percurso completo com os dois membros', async ({ page, browser }) => {
     await expect(page.getByText('Cenoura')).toBeVisible();
     await page.getByRole('checkbox', { name: 'Riscar: Leite' }).click();
     await page.getByRole('button', { name: 'Limpar comprados' }).click();
-    await dialog(page).getByRole('button', { name: 'Limpar' }).click();
+    await dialog(page).getByRole('button', { name: 'Limpar' }).click({ delay: 1000 });
     await expect(page.getByText('Leite')).toHaveCount(0);
+    for (const artigo of ['Pão', 'Arroz', 'Maçãs', 'Iogurtes']) await add(page, 'artigo', { Artigo: artigo });
+    await page.getByRole('button', { name: 'Pesquisar: Compras' }).click();
+    await page.getByRole('searchbox').fill('macas');
+    await expect(page.getByText('Maçãs')).toBeVisible();
+    await expect(page.getByText('Arroz')).toHaveCount(0);
+    await shot(page, 'pesquisa');
+    await page.getByRole('button', { name: 'Fechar pesquisa' }).click();
+    await expect(page.getByText('Arroz')).toBeVisible();
     await section(page, 'Tarefas da casa');
     await add(page, 'tarefa', { Tarefa: 'Aspirar' });
     await page.getByRole('checkbox', { name: 'Concluir: Aspirar' }).click();
@@ -266,7 +274,7 @@ test('percurso completo com os dois membros', async ({ page, browser }) => {
     }
     await section(page, 'Definições e exportações');
     await page.getByRole('button', { name: 'Terminar sessão' }).click();
-    await dialog(page).getByRole('button', { name: 'Terminar sessão' }).click();
+    await dialog(page).getByRole('button', { name: 'Terminar sessão' }).click({ delay: 1000 });
     await expect(page.getByRole('button', { name: 'Entrar com Google', exact: true })).toBeVisible();
   });
 

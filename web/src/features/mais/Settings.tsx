@@ -106,7 +106,7 @@ function InviteCard() {
             <Button variant="secondary" onClick={revoke}>Revogar</Button>
           </div>
         </>
-      ) : <Button disabled={busy} onClick={generate}>Gerar código</Button>}
+      ) : <Button busy={busy} onClick={generate}>Gerar código</Button>}
     </Section>
   );
 }
@@ -168,7 +168,7 @@ function PinCard() {
             )}
             <div className="actions">
               <Button variant="secondary" onClick={close}>Cancelar</Button>
-              <Button type="submit" disabled={busy}>Confirmar</Button>
+              <Button type="submit" busy={busy}>Confirmar</Button>
             </div>
           </form>
         </Dialog>
