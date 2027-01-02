@@ -3,9 +3,10 @@ import { Link } from 'react-router';
 import { BookOpen, CalendarDays, ChevronRight, CookingPot, ListChecks, ShoppingCart, Target } from 'lucide-react';
 import { reminderFields } from '../../data/fields';
 import { useCollection, useFamily } from '../../data/store';
-import { daysBetween, formatDate, progress2027, shortMonth, todayIso } from '../../lib/dates';
+import { daysBetween, formatDate, monthName, progress2027, shortMonth, todayIso, yearMonth } from '../../lib/dates';
 import { Badge, Button, Empty, Loaded, PageHeader, Progress, Section } from '../../ui/kit';
 import { byDate, meta, RecordSection } from '../../ui/records';
+import type { HorizonEvent } from './horizon';
 import { useHorizon } from './useHorizon';
 
 const SHORTCUTS = [
@@ -14,23 +15,33 @@ const SHORTCUTS = [
 ] as const;
 
 /** Faixa do almanaque: os meses passados, o atual e os que faltam. */
-function YearPanel({ today }: { today: string }) {
+function YearPanel({ today, events }: { today: string; events: HorizonEvent[] }) {
   const year = progress2027(today);
   const current = today < '2027-01-01' ? 0 : today > '2027-12-31' ? 13 : Number(today.slice(5, 7));
   const days = today < '2027-01-01' ? daysBetween(today, '2027-01-01') : Math.max(0, daysBetween(today, '2027-12-31'));
   return (
-    <section className="panel" aria-labelledby="year-heading">
+    <section className="panel lit" aria-labelledby="year-heading">
       <h2 id="year-heading" className="eyebrow">O nosso 2027</h2>
+      <div className="hero">
       <p className="year-figure">
         <span className="figure">{days}</span>
         <span className="muted">{today < '2027-01-01' ? 'dias até começar' : days === 1 ? 'dia por viver' : 'dias por viver'}</span>
       </p>
+      <div className="cal" aria-hidden="true">
+        <span /><span />
+        <div><small>{shortMonth(Number(today.slice(5, 7)))}</small><b>{Number(today.slice(8))}</b></div>
+      </div>
+      </div>
       <ol className="months" aria-hidden="true">
-        {Array.from({ length: 12 }, (_, i) => (
-          <li key={i} className={i + 1 < current ? 'past' : i + 1 === current ? 'now' : undefined}>
-            <i />{shortMonth(i + 1).charAt(0)}
-          </li>
-        ))}
+        {Array.from({ length: 12 }, (_, i) => {
+          const count = events.filter((e) => e.date.startsWith(yearMonth(2027, i + 1))).length;
+          return (
+            <li key={i} className={i + 1 < current ? 'past' : i + 1 === current ? 'now' : undefined}>
+              <i />{shortMonth(i + 1).charAt(0)}
+              <b>{monthName(i + 1)} · {count === 1 ? '1 evento' : `${count} eventos`}</b>
+            </li>
+          );
+        })}
       </ol>
       <div className="sr-only"><Progress value={year.percent} max={100} label="Progresso de 2027" /></div>
       <p className="muted" style={{ margin: 0 }}>{year.label}</p>
@@ -49,7 +60,7 @@ export default function HojePage() {
   return (
     <>
       <PageHeader eyebrow={`${family.name} · ${formatDate(today)}`} title="Hoje" />
-      <YearPanel today={today} />
+      <YearPanel today={today} events={events} />
 
       <RecordSection
         title="Lembretes" name="reminders" noun="lembrete" fields={reminderFields(ownerOptions)}

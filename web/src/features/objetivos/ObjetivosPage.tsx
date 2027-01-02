@@ -32,9 +32,10 @@ export default function ObjetivosPage() {
             const active = mine.filter((g) => g.status === 'ACTIVE').length;
             return (
               <li key={a.id}>
-                <Link to={`/objetivos/${a.id}`} className={active ? 'has' : undefined}>
+                <Link to={`/objetivos/${a.id}`} className={active ? 'lit has' : 'lit'}>
                   <span className="num">{a.number}</span>
-                  <span>{a.label}<br /><small>{mine.length === 0 ? 'Por começar' : `${active === 1 ? '1 ativo' : `${active} ativos`} · ${mine.length} no total`}</small></span>
+                  <span>{a.label}<br /><small>{mine.length === 0 ? 'Por começar' : `${active === 1 ? '1 ativo' : `${active} ativos`} · ${mine.length} no total`}</small>
+                    <span className="more" aria-hidden="true">{mine.find((g) => g.status === 'ACTIVE')?.title ?? a.guide[0][0]}</span></span>
                 </Link>
               </li>
             );

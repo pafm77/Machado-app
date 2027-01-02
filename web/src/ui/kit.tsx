@@ -24,7 +24,7 @@ export function Check48({ checked, label, onChange }: { checked: boolean; label:
 /** Secção aberta, separada por uma linha fina; `panel` destaca-a numa caixa. */
 export function Section({ title, action, panel, children }: { title?: ReactNode; action?: ReactNode; panel?: boolean; children: ReactNode }) {
   return (
-    <section className={panel ? 'panel' : 'section'}>
+    <section className={panel ? 'panel lit' : 'section'}>
       {(title || action) && (
         <header className="section-head">
           {title ? <h2>{title}</h2> : <span />}

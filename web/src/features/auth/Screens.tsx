@@ -11,7 +11,7 @@ export function Centered({ children }: { children: ReactNode }) {
   return (
     <main className="center">
       <div>
-        <img className="logo" src="/icons/logo.png" alt="Machado's Family" width={112} height={112} />
+        <img className="logo lit" src="/icons/logo.png" alt="Machado's Family" width={112} height={112} />
         {children}
       </div>
     </main>

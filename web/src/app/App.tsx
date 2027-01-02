@@ -12,6 +12,7 @@ import { useFeedback } from '../ui/feedback';
 import { QuickAdd } from './QuickAdd';
 import { usePinGate } from './usePinGate';
 import { useSession } from './useSession';
+import { usePointerLight } from '../ui/effects';
 
 const HojePage = lazy(() => import('../features/hoje/HojePage'));
 const ObjetivosPage = lazy(() => import('../features/objetivos/ObjetivosPage'));
@@ -26,6 +27,7 @@ const TABS = [
 ] as const;
 
 export function App() {
+  usePointerLight();
   return (
     <>
       <UpdateBanner />
